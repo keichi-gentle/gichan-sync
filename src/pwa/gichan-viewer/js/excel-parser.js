@@ -1,7 +1,8 @@
 // Excel → BabyEvent[] parser using SheetJS
+import { parseAllergenText } from './allergy.js';
 
 const CATEGORY_MAP = {
-  '수유': '수유', '배변': '배변',
+  '수유': '수유', '이유식': '이유식', '배변': '배변',
   '위생관리': '위생관리', '위생': '위생관리',
   '신체측정': '신체측정', '신체': '신체측정',
   '건강관리': '건강관리', '통증': '건강관리',
@@ -43,6 +44,7 @@ function parseRow(r) {
   const category = CATEGORY_MAP[rawCat] || '기타';
 
   return {
+    id: r[20] ? String(r[20]) : null, // PWA에서 내보낸 파일에만 있음
     dayNumber: parseDayNumber(r[0]),
     date,
     time: parseTime(r[2]),
@@ -60,6 +62,9 @@ function parseRow(r) {
     hasUrine: parseBool(r[14]),
     hasStool: parseBool(r[15]),
     immediateNotice: parseBool(r[16]),
+    solidAmount: parseNum(r[17]),
+    solidCount: parseNum(r[18]),
+    allergens: parseAllergenText(r[19]),
   };
 }
 
