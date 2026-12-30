@@ -63,7 +63,7 @@ export function renderEntry(container, editEvent = null, events = []) {
 
       <div class="entry-row">
         <label>메모</label>
-        <input type="text" id="e-memo" value="${editEvent?.note || ''}" placeholder="비고">
+        <input type="text" id="e-memo" value="${escapeHtml(editEvent?.note)}" placeholder="비고">
       </div>
 
       <button class="import-btn" id="e-save">${editEvent ? '수정 완료' : '저장'}</button>
@@ -228,7 +228,7 @@ function renderCategoryFields() {
       el.innerHTML = `
         <div class="entry-section">
           <div class="entry-row"><label>내용</label><input type="text" id="e-health" placeholder="증상/처치" style="flex:1"
-            value="${editingEvent?.detail || ''}"></div>
+            value="${escapeHtml(editingEvent?.detail)}"></div>
         </div>`;
       break;
 
@@ -236,7 +236,7 @@ function renderCategoryFields() {
       el.innerHTML = `
         <div class="entry-section">
           <div class="entry-row"><label>내용</label><input type="text" id="e-etc" placeholder="내용" style="flex:1"
-            value="${editingEvent?.detail || ''}"></div>
+            value="${escapeHtml(editingEvent?.detail)}"></div>
         </div>`;
       break;
   }
