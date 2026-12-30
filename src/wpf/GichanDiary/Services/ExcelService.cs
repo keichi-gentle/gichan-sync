@@ -65,7 +65,8 @@ public class ExcelService : IExcelService
     {
         "일차", "날짜", "시간", "구분", "세부내용", "양(ml)", "비고",
         "수유텀", "다음예상", "일일수유량", "분유제품", "분유량(ml)",
-        "모유수유량(ml)", "수유횟수", "소변여부", "대변여부", "직후인지"
+        "모유수유량(ml)", "수유횟수", "소변여부", "대변여부", "직후인지",
+        "이유식량(g)", "이유식횟수", "알러지"
     };
 
     // ── Load ──────────────────────────────────────────────
@@ -106,6 +107,10 @@ public class ExcelService : IExcelService
                     HasUrine = ParseBoolNullable(row.Cell(15)),
                     HasStool = ParseBoolNullable(row.Cell(16)),
                     ImmediateNotice = ParseBoolNullable(row.Cell(17)),
+                    // 이유식 R~T (예전 17열 파일은 빈 값)
+                    SolidAmount = ParseIntNullable(GetStringOrNull(row.Cell(18))),
+                    SolidCount = ParseIntNullable(GetStringOrNull(row.Cell(19))),
+                    Allergens = AllergenFormat.FromExcel(GetStringOrNull(row.Cell(20))),
                 };
 
                 events.Add(evt);
@@ -176,7 +181,7 @@ public class ExcelService : IExcelService
 
     // ── Update ────────────────────────────────────────────
 
-    public async Task UpdateEventAsync(string filePath, BabyEvent updated)
+    public async Task UpdateEventAsync(string filePath, BabyEvent updated, BabyEvent? original = null)
     {
         if (IsFileLocked(filePath))
             throw new IOException($"Excel 파일이 다른 프로그램에서 열려 있습니다: {Path.GetFileName(filePath)}");
@@ -191,9 +196,9 @@ public class ExcelService : IExcelService
                 var lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
 
                 var rowNumber = updated.ExcelRowIndex;
-                // ExcelRowIndex 유효하지 않으면 Date+Time+Detail로 검색
+                // ExcelRowIndex 유효하지 않으면 수정 전 값의 Date+Time+Detail로 검색
                 if (rowNumber < 2 || rowNumber > lastRow)
-                    rowNumber = FindRowByEvent(ws, updated, lastRow);
+                    rowNumber = FindRowByEvent(ws, original ?? updated, lastRow);
 
                 if (rowNumber >= 2)
                 {
@@ -201,6 +206,10 @@ public class ExcelService : IExcelService
                     if (updated.IsFeeding)
                         RecalcDailyFeedTotal(ws, updated.Date);
                     wb.Save();
+                }
+                else
+                {
+                    LogService.System($"Excel에서 수정할 기록을 찾지 못함: {updated.FullDateTime:yyyy/MM/dd HH:mm} {updated.Category}");
                 }
             });
         }
@@ -239,7 +248,11 @@ public class ExcelService : IExcelService
                     ws.Row(rowNumber).Delete();
                     wb.Save();
                 }
-                // 행을 찾지 못하면 조용히 넘김 (Excel에 없는 이벤트 삭제 요청)
+                else
+                {
+                    // Excel에 없는 이벤트 삭제 요청
+                    LogService.System($"Excel에서 삭제할 기록을 찾지 못함: {target.FullDateTime:yyyy/MM/dd HH:mm} {target.Category}");
+                }
             });
         }
         finally
@@ -250,30 +263,26 @@ public class ExcelService : IExcelService
 
     /// <summary>
     /// ExcelRowIndex 정보가 없을 때 Date+Time+Category+Detail로 Excel 행 검색.
-    /// 찾지 못하면 0 반환.
+    /// 같은 기록이 여러 개면 양(Amount)까지 같은 행을 고른다. 찾지 못하면 0 반환.
     /// </summary>
     private static int FindRowByEvent(IXLWorksheet ws, BabyEvent target, int lastRow)
     {
-        var targetDate = target.Date.Date;
         var targetTimeStr = target.Time?.ToString(@"hh\:mm") ?? "";
-        var targetCat = target.Category.ToString();
-        var targetDetail = target.Detail ?? "";
+        var targetDetail = target.Detail?.Trim() ?? "";
+        int found = 0;
 
         for (int r = 2; r <= lastRow; r++)
         {
-            var dateCell = ws.Cell(r, 2).GetDateTime();
-            if (dateCell.Date != targetDate) continue;
+            if (!ws.Cell(r, 2).TryGetValue<DateTime>(out var date) || date.Date != target.Date.Date) continue;
+            if ((ParseTimeSpan(GetStringOrNull(ws.Cell(r, 3)))?.ToString(@"hh\:mm") ?? "") != targetTimeStr) continue;
+            // Excel에는 "위생", "신체", "건강"으로 적히므로 분류로 바꿔서 비교한다
+            if (ExcelColumnMapper.ParseCategory(ws.Cell(r, 4).GetString()) != target.Category) continue;
+            if (ws.Cell(r, 5).GetString().Trim() != targetDetail) continue;
 
-            var timeCell = ws.Cell(r, 3).GetString()?.Trim() ?? "";
-            if (timeCell != targetTimeStr) continue;
-
-            var catCell = ws.Cell(r, 4).GetString()?.Trim() ?? "";
-            if (catCell != targetCat) continue;
-
-            var detailCell = ws.Cell(r, 5).GetString()?.Trim() ?? "";
-            if (detailCell == targetDetail) return r;
+            if (ws.Cell(r, 6).GetString().Trim() == (target.Amount?.Trim() ?? "")) return r;
+            if (found == 0) found = r;
         }
-        return 0;
+        return found;
     }
 
     // ── Import / Export ───────────────────────────────────
@@ -413,6 +422,12 @@ public class ExcelService : IExcelService
         ws.Cell(row, 15).Value = evt.HasUrine == true ? "TRUE" : evt.HasUrine == false ? "FALSE" : "";
         ws.Cell(row, 16).Value = evt.HasStool == true ? "TRUE" : evt.HasStool == false ? "FALSE" : "";
         ws.Cell(row, 17).Value = evt.ImmediateNotice == true ? "TRUE" : evt.ImmediateNotice == false ? "FALSE" : "";
+        if (evt.SolidAmount.HasValue) ws.Cell(row, 18).Value = evt.SolidAmount.Value; else ws.Cell(row, 18).Value = "";
+        if (evt.SolidCount.HasValue) ws.Cell(row, 19).Value = evt.SolidCount.Value; else ws.Cell(row, 19).Value = "";
+        ws.Cell(row, 20).Value = AllergenFormat.ToExcel(evt.Allergens);
+
+        // 예전 17열 파일에 기록을 추가할 때 새 열의 제목을 채운다
+        if (ws.Cell(1, 18).IsEmpty()) WriteHeaderRow(ws);
     }
 
     /// <summary>해당 날짜의 모든 수유 행의 일일수유량(Column J)을 재계산</summary>

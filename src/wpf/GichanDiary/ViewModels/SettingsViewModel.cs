@@ -31,6 +31,8 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _averageFeedingCount = 10;
     [ObservableProperty] private int _defaultBreastfeedAmount = 20;
     [ObservableProperty] private int _defaultFormulaAmount = 100;
+    [ObservableProperty] private int _defaultSolidAmount = 130;
+    [ObservableProperty] private int _mealWindowMinutes = 90;
 
     // ── Display settings ────────────────────────────────
     [ObservableProperty] private int _pageSize = 30;
@@ -73,6 +75,8 @@ public partial class SettingsViewModel : ObservableObject
         PageSize = s.PageSize;
         DefaultBreastfeedAmount = s.DefaultBreastfeedAmount;
         DefaultFormulaAmount = s.DefaultFormulaAmount;
+        DefaultSolidAmount = s.DefaultSolidAmount;
+        MealWindowMinutes = s.MealWindowMinutes;
         FirebaseSyncEnabled = s.FirebaseSyncEnabled;
 
         FormulaProducts.Clear();
@@ -83,21 +87,22 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        var s = new AppSettings
-        {
-            ExcelFilePath = ExcelFilePath,
-            AutoBackupEnabled = AutoBackupEnabled,
-            BabyName = BabyName,
-            BabyBirthDate = BabyBirthDate,
-            FormulaProducts = FormulaProducts.ToList(),
-            DefaultFormulaProduct = DefaultFormulaProduct,
-            FixedFeedingInterval = new TimeSpan(FixedFeedingHours, FixedFeedingMinutes, 0),
-            AverageFeedingCount = AverageFeedingCount,
-            PageSize = PageSize,
-            DefaultBreastfeedAmount = DefaultBreastfeedAmount,
-            DefaultFormulaAmount = DefaultFormulaAmount,
-            FirebaseSyncEnabled = FirebaseSyncEnabled,
-        };
+        // 이 화면에 없는 항목(테마, 백업 폴더 등)은 저장된 값을 유지한다
+        var s = _settingsService.Load();
+        s.ExcelFilePath = ExcelFilePath;
+        s.AutoBackupEnabled = AutoBackupEnabled;
+        s.BabyName = BabyName;
+        s.BabyBirthDate = BabyBirthDate;
+        s.FormulaProducts = FormulaProducts.ToList();
+        s.DefaultFormulaProduct = DefaultFormulaProduct;
+        s.FixedFeedingInterval = new TimeSpan(FixedFeedingHours, FixedFeedingMinutes, 0);
+        s.AverageFeedingCount = AverageFeedingCount;
+        s.PageSize = PageSize;
+        s.DefaultBreastfeedAmount = DefaultBreastfeedAmount;
+        s.DefaultFormulaAmount = DefaultFormulaAmount;
+        s.DefaultSolidAmount = DefaultSolidAmount;
+        s.MealWindowMinutes = MealWindowMinutes;
+        s.FirebaseSyncEnabled = FirebaseSyncEnabled;
         _settingsService.Save(s);
         StatusMessage = "설정이 저장되었습니다.";
         Services.LogService.Event("설정 저장");
@@ -281,6 +286,10 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand] private void DecrementBreastfeed() => DefaultBreastfeedAmount = Math.Max(0, DefaultBreastfeedAmount - 5);
     [RelayCommand] private void IncrementFormulaAmount() => DefaultFormulaAmount = Math.Min(200, DefaultFormulaAmount + 5);
     [RelayCommand] private void DecrementFormulaAmount() => DefaultFormulaAmount = Math.Max(10, DefaultFormulaAmount - 5);
+    [RelayCommand] private void IncrementSolidAmount() => DefaultSolidAmount = Math.Min(500, DefaultSolidAmount + 5);
+    [RelayCommand] private void DecrementSolidAmount() => DefaultSolidAmount = Math.Max(5, DefaultSolidAmount - 5);
+    [RelayCommand] private void IncrementMealWindow() => MealWindowMinutes = Math.Min(180, MealWindowMinutes + 5);
+    [RelayCommand] private void DecrementMealWindow() => MealWindowMinutes = Math.Max(0, MealWindowMinutes - 5);
     [RelayCommand] private void IncrementPageSize() => PageSize = Math.Min(1000, PageSize + 10);
     [RelayCommand] private void DecrementPageSize() => PageSize = Math.Max(10, PageSize - 10);
 }

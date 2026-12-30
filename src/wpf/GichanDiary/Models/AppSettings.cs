@@ -16,6 +16,8 @@ public class AppSettings
     public int PageSize { get; set; } = 30;
     public int DefaultBreastfeedAmount { get; set; } = 20;
     public int DefaultFormulaAmount { get; set; } = 100;
+    public int DefaultSolidAmount { get; set; } = 130;   // 기본 이유식량(g)
+    public int MealWindowMinutes { get; set; } = 90;     // 한 끼로 묶는 시간(분)
     public string Theme { get; set; } = "Dark";
     public bool FirebaseSyncEnabled { get; set; } = true;
 }

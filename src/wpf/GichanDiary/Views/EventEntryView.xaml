@@ -81,6 +81,33 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 알러지 상태 버튼 (확인 중 / 통과 / 불가) — Tag = 선택 색 -->
+        <Style x:Key="AllergyStatusButton" TargetType="RadioButton">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="MinWidth" Value="76"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMidBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="8" Padding="10,0"
+                                BorderBrush="{DynamicResource TextMidBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,12">
@@ -166,7 +193,7 @@
                     </StackPanel>
 
                     <!-- Row 1: Category buttons -->
-                    <UniformGrid Grid.Row="1" Rows="1" Columns="6">
+                    <UniformGrid Grid.Row="1" Rows="1" Columns="7">
                         <!-- 수유 -->
                         <Button Command="{Binding SelectCategoryCommand}"
                                 CommandParameter="{x:Static models:EventCategory.수유}"
@@ -195,6 +222,45 @@
                                                         <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource CatFeedBrush}"/>
                                                         <Setter TargetName="bd" Property="BorderThickness" Value="4"/>
                                                         <Setter TargetName="bd" Property="Background" Value="{DynamicResource CatFeedTintBrush}"/>
+                                                        <Setter TargetName="bd" Property="Opacity" Value="1.0"/>
+                                                        <Setter TargetName="txt" Property="FontSize" Value="21"/>
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <!-- 이유식 -->
+                        <Button Command="{Binding SelectCategoryCommand}"
+                                CommandParameter="{x:Static models:EventCategory.이유식}"
+                                Margin="3,0" Height="56" MinWidth="80" Cursor="Hand">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="bd" Background="Transparent"
+                                                        BorderBrush="{DynamicResource CatSolidBrush}"
+                                                        BorderThickness="3"
+                                                        CornerRadius="10" Padding="8" Opacity="0.8">
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <Path x:Name="ico" Data="{DynamicResource IconSolid}" Stroke="{DynamicResource CatSolidBrush}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" Margin="0,0,6,0"/>
+                                                        <TextBlock x:Name="txt" Text="이유식" FontSize="19" FontWeight="Bold"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource CatSolidBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="bd" Property="Opacity" Value="1.0"/>
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding SelectedCategory}" Value="이유식">
+                                                        <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource CatSolidBrush}"/>
+                                                        <Setter TargetName="bd" Property="BorderThickness" Value="4"/>
+                                                        <Setter TargetName="bd" Property="Background" Value="{DynamicResource CatSolidTintBrush}"/>
                                                         <Setter TargetName="bd" Property="Opacity" Value="1.0"/>
                                                         <Setter TargetName="txt" Property="FontSize" Value="21"/>
                                                     </DataTrigger>
@@ -534,7 +600,7 @@
                             CornerRadius="10" Padding="12,16" Margin="0,12,0,0">
                         <StackPanel Orientation="Horizontal">
                             <StackPanel Margin="0,0,30,0">
-                                <TextBlock Text="수유텀" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                                <TextBlock Text="식사텀" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
                                 <TextBlock Text="{Binding FeedingIntervalDisplay}" FontSize="20" FontWeight="Bold"
                                            Foreground="{DynamicResource CatFeedBrush}"/>
                             </StackPanel>
@@ -545,6 +611,120 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Solid Food Form -->
+            <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,10"
+                    Visibility="{Binding SelectedCategory, Converter={StaticResource EnumEqualToVisibility}, ConverterParameter=이유식}">
+                <StackPanel>
+                    <TextBlock Text="이유식 상세" FontSize="20" FontWeight="Bold" Margin="0,0,0,12"
+                               Foreground="{DynamicResource CatSolidBrush}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Amount: 5g 단위, 누르고 있으면 연속 변경 -->
+                        <Border Grid.Column="0" Background="{DynamicResource BgInputBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="10">
+                            <StackPanel>
+                                <TextBlock Text="이유식량" FontSize="20" FontWeight="Bold" Margin="0,0,0,8"
+                                           Foreground="{DynamicResource CatSolidBrush}"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RepeatButton Style="{DynamicResource SpinnerRepeatButton}" Content="-"
+                                            Command="{Binding DecrementSolidAmountCommand}"/>
+                                    <ComboBox ItemsSource="{Binding SolidAmountOptions}"
+                                              SelectedItem="{Binding SolidAmount, Mode=TwoWay}"
+                                              Width="135" FontSize="21"
+                                              Background="{DynamicResource BgInputBrush}"
+                                              Foreground="{DynamicResource TextLightBrush}"
+                                              BorderBrush="{DynamicResource BorderBrush}"
+                                              VerticalContentAlignment="Center"
+                                              Margin="4,0"/>
+                                    <RepeatButton Style="{DynamicResource SpinnerRepeatButton}" Content="+"
+                                            Command="{Binding IncrementSolidAmountCommand}"/>
+                                    <TextBlock Text="g" FontSize="18" VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Count -->
+                        <Border Grid.Column="2" Background="{DynamicResource BgInputBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="10">
+                            <StackPanel>
+                                <TextBlock Text="횟수" FontSize="20" FontWeight="Bold" Margin="0,0,0,8"
+                                           Foreground="{DynamicResource CatSolidBrush}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <RepeatButton Style="{DynamicResource SpinnerRepeatButton}" Content="-"
+                                            Command="{Binding DecrementSolidCountCommand}"/>
+                                    <TextBlock Text="{Binding SolidCount}"
+                                               FontSize="23" FontWeight="Bold" Width="40"
+                                               TextAlignment="Center" VerticalAlignment="Center" Margin="4,0"/>
+                                    <RepeatButton Style="{DynamicResource SpinnerRepeatButton}" Content="+"
+                                            Command="{Binding IncrementSolidCountCommand}"/>
+                                    <TextBlock Text="회" FontSize="18" VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Allergens -->
+                    <TextBlock Text="알러지 항목" FontSize="19" Margin="0,16,0,6"
+                               Foreground="{DynamicResource TextMidBrush}"/>
+                    <ItemsControl ItemsSource="{Binding AllergenRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="260" Margin="0,0,10,0" VerticalContentAlignment="Center"/>
+                                    <RadioButton Style="{StaticResource AllergyStatusButton}" Content="확인 중"
+                                                 IsChecked="{Binding IsWaiting}" Tag="{DynamicResource CatBowelBrush}"/>
+                                    <RadioButton Style="{StaticResource AllergyStatusButton}" Content="통과"
+                                                 IsChecked="{Binding IsPassed}" Tag="{DynamicResource CatFeedBrush}"/>
+                                    <RadioButton Style="{StaticResource AllergyStatusButton}" Content="불가"
+                                                 IsChecked="{Binding IsRejected}" Tag="{DynamicResource CatHealthBrush}"/>
+                                    <Button Style="{DynamicResource SecondaryButton}" Content="삭제" FontSize="17"
+                                            Height="40" Padding="12,0" Margin="6,0,0,0" MinHeight="0" BorderBrush="{DynamicResource TextMidBrush}"
+                                            Command="{Binding DataContext.RemoveAllergenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <WrapPanel>
+                        <Button Style="{DynamicResource SecondaryButton}" Content="+ 항목 추가" FontSize="17"
+                                Height="36" Padding="16,0" Margin="0,0,16,6" MinHeight="0" BorderBrush="{DynamicResource TextMidBrush}"
+                                Command="{Binding AddAllergenCommand}"/>
+                        <TextBlock Text="전에 쓴 이름" FontSize="17" VerticalAlignment="Center" Margin="0,0,8,6"
+                                   Foreground="{DynamicResource TextMidBrush}"/>
+                        <ItemsControl ItemsSource="{Binding AllergenSuggestions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel MaxWidth="1100"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{DynamicResource SecondaryButton}" Content="{Binding Name}" FontSize="17"
+                                            Height="36" MinHeight="0" MinWidth="0" Padding="12,0" Margin="0,0,6,6"
+                                            BorderBrush="{DynamicResource CatSolidBrush}"
+                                            Command="{Binding DataContext.AddKnownAllergenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </WrapPanel>
+
+                    <!-- Memo -->
+                    <TextBlock Text="메모" FontSize="19" Margin="0,12,0,4"
+                               Foreground="{DynamicResource TextMidBrush}"/>
+                    <TextBox Text="{Binding Memo, UpdateSourceTrigger=PropertyChanged}"
+                             MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -605,24 +785,14 @@
                                Foreground="{DynamicResource CatHygieneBrush}"/>
 
                     <WrapPanel Margin="0,0,0,12">
+                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="일반"
+                                      IsChecked="{Binding HygieneGeneral}" Margin="0,0,6,6"/>
                         <ToggleButton Style="{DynamicResource HygieneToggle}" Content="샤워"
                                       IsChecked="{Binding HygieneShower}" Margin="0,0,6,6"/>
                         <ToggleButton Style="{DynamicResource HygieneToggle}" Content="머리감기"
                                       IsChecked="{Binding HygieneHairWash}" Margin="0,0,6,6"/>
-                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="세안"
-                                      IsChecked="{Binding HygieneFaceWash}" Margin="0,0,6,6"/>
                         <ToggleButton Style="{DynamicResource HygieneToggle}" Content="손발톱"
                                       IsChecked="{Binding HygieneNails}" Margin="0,0,6,6"/>
-                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="코"
-                                      IsChecked="{Binding HygieneNose}" Margin="0,0,6,6"/>
-                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="눈꼽"
-                                      IsChecked="{Binding HygieneEyeCrust}" Margin="0,0,6,6"/>
-                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="입안"
-                                      IsChecked="{Binding HygieneMouth}" Margin="0,0,6,6"/>
-                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="배꼽"
-                                      IsChecked="{Binding HygieneNavel}" Margin="0,0,6,6"/>
-                        <ToggleButton Style="{DynamicResource HygieneToggle}" Content="기타"
-                                      IsChecked="{Binding HygieneOther}" Margin="0,0,6,6"/>
                     </WrapPanel>
 
                     <!-- Memo -->
@@ -644,7 +814,6 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
                         <!-- Height -->
@@ -655,17 +824,10 @@
                         </StackPanel>
 
                         <!-- Weight -->
-                        <StackPanel Grid.Column="1" Margin="4,0">
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
                             <TextBlock Text="몸무게 (kg)" FontSize="19" Margin="0,0,0,4"
                                        Foreground="{DynamicResource TextMidBrush}"/>
                             <TextBox Text="{Binding WeightKg, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-
-                        <!-- Head circumference -->
-                        <StackPanel Grid.Column="2" Margin="8,0,0,0">
-                            <TextBlock Text="머리둘레 (cm)" FontSize="19" Margin="0,0,0,4"
-                                       Foreground="{DynamicResource TextMidBrush}"/>
-                            <TextBox Text="{Binding HeadCircCm, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
                     </Grid>
 
@@ -703,8 +865,12 @@
                     <TextBlock Text="기타 상세" FontSize="20" FontWeight="Bold" Margin="0,0,0,12"
                                Foreground="{DynamicResource CatEtcBrush}"/>
 
+                    <TextBlock Text="내용" FontSize="19" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextMidBrush}"/>
+                    <TextBox Text="{Binding EtcDetail, UpdateSourceTrigger=PropertyChanged}"/>
+
                     <!-- Memo -->
-                    <TextBlock Text="메모" FontSize="19" Margin="0,0,0,4"
+                    <TextBlock Text="메모" FontSize="19" Margin="0,12,0,4"
                                Foreground="{DynamicResource TextMidBrush}"/>
                     <TextBox Text="{Binding Memo, UpdateSourceTrigger=PropertyChanged}"
                              MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap"/>

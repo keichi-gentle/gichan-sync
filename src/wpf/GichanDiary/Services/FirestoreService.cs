@@ -172,7 +172,7 @@ public class FirestoreService
 
     // ── Mapping: BabyEvent → Firestore JSON ──
 
-    private static string MapToFirestore(BabyEvent evt, string source, bool isNew)
+    internal static string MapToFirestore(BabyEvent evt, string source, bool isNew)
     {
         var fields = new Dictionary<string, object>
         {
@@ -199,13 +199,16 @@ public class FirestoreService
         if (evt.HasUrine.HasValue) fields["hasUrine"] = BVal(evt.HasUrine.Value);
         if (evt.HasStool.HasValue) fields["hasStool"] = BVal(evt.HasStool.Value);
         if (evt.ImmediateNotice.HasValue) fields["immediateNotice"] = BVal(evt.ImmediateNotice.Value);
+        if (evt.SolidAmount.HasValue) fields["solidAmount"] = IVal(evt.SolidAmount.Value);
+        if (evt.SolidCount.HasValue) fields["solidCount"] = IVal(evt.SolidCount.Value);
+        if (evt.Allergens.Count > 0) fields["allergens"] = AllergensVal(evt.Allergens);
 
         return JsonSerializer.Serialize(new { fields });
     }
 
     // ── Mapping: Firestore JSON → BabyEvent ──
 
-    private static BabyEvent? MapFromFirestore(JsonElement doc)
+    internal static BabyEvent? MapFromFirestore(JsonElement doc)
     {
         if (!doc.TryGetProperty("fields", out var f)) return null;
 
@@ -243,6 +246,9 @@ public class FirestoreService
         evt.HasUrine = GetBool(f, "hasUrine");
         evt.HasStool = GetBool(f, "hasStool");
         evt.ImmediateNotice = GetBool(f, "immediateNotice");
+        evt.SolidAmount = GetInt(f, "solidAmount");
+        evt.SolidCount = GetInt(f, "solidCount");
+        evt.Allergens = GetAllergens(f);
 
         var intervalStr = GetStr(f, "feedingInterval");
         if (intervalStr != null && TimeSpan.TryParse(intervalStr, out var fi))
@@ -257,6 +263,37 @@ public class FirestoreService
     private static object DVal(double v) => new { doubleValue = v };
     private static object BVal(bool v) => new { booleanValue = v };
     private static object TsVal(DateTime v) => new { timestampValue = v.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") };
+
+    private static object AllergensVal(IEnumerable<Allergen> items) => new
+    {
+        arrayValue = new
+        {
+            values = items.Select(a => new
+            {
+                mapValue = new
+                {
+                    fields = new { name = SVal(a.Name), status = SVal(AllergenFormat.ToCode(a.Status)) }
+                }
+            }).ToArray()
+        }
+    };
+
+    private static List<Allergen> GetAllergens(JsonElement f)
+    {
+        var list = new List<Allergen>();
+        if (!f.TryGetProperty("allergens", out var prop)
+            || !prop.TryGetProperty("arrayValue", out var arr)
+            || !arr.TryGetProperty("values", out var values)) return list;
+
+        foreach (var v in values.EnumerateArray())
+        {
+            if (!v.TryGetProperty("mapValue", out var map) || !map.TryGetProperty("fields", out var item)) continue;
+            var name = GetStr(item, "name");
+            if (!string.IsNullOrWhiteSpace(name))
+                list.Add(new Allergen(name, AllergenFormat.FromCode(GetStr(item, "status"))));
+        }
+        return list;
+    }
 
     private static string? GetStr(JsonElement f, string key)
     {

@@ -87,7 +87,7 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <Path Data="{DynamicResource IconFeed}" Stroke="{DynamicResource CatFeedBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                        <TextBlock Text="수유 설정" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
+                        <TextBlock Text="수유/이유식 설정" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
                     </StackPanel>
 
                     <!-- Formula products: tags with X + add -->
@@ -145,7 +145,7 @@
                                   FontSize="19" Width="200" HorizontalAlignment="Left"/>
                     </Grid>
 
-                    <!-- 2-column layout: Left(수유텀 고정시간, 기본 분유량) / Right(평균 수유텀 범위, 기본 유축량) -->
+                    <!-- 2-column layout: Left(식사텀 고정시간, 기본 분유량, 기본 이유식량) / Right(평균 식사텀 범위, 기본 유축량, 한 끼로 묶는 시간) -->
                     <Grid Margin="0,0,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -161,7 +161,7 @@
                                     <ColumnDefinition Width="154"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="수유텀 고정시간" FontSize="19" Foreground="{DynamicResource TextMidBrush}"
+                                <TextBlock Text="식사텀 고정시간" FontSize="19" Foreground="{DynamicResource TextMidBrush}"
                                            VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <RepeatButton Content="-" Style="{DynamicResource SpinnerRepeatButton}"
@@ -203,6 +203,26 @@
                                                Foreground="{DynamicResource TextMidBrush}"/>
                                 </StackPanel>
                             </Grid>
+
+                            <!-- 기본 이유식량 -->
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="154"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="기본 이유식량" FontSize="19" Foreground="{DynamicResource TextMidBrush}"
+                                           VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <RepeatButton Content="-" Style="{DynamicResource SpinnerRepeatButton}"
+                                            Command="{Binding DecrementSolidAmountCommand}"/>
+                                    <TextBlock Text="{Binding DefaultSolidAmount}" FontSize="21" FontWeight="Bold"
+                                               VerticalAlignment="Center" Margin="8,0" MinWidth="24" TextAlignment="Center"/>
+                                    <RepeatButton Content="+" Style="{DynamicResource SpinnerRepeatButton}"
+                                            Command="{Binding IncrementSolidAmountCommand}"/>
+                                    <TextBlock Text="g" FontSize="19" VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
 
                         <!-- Right column -->
@@ -213,7 +233,7 @@
                                     <ColumnDefinition Width="154"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="평균 수유텀 범위" FontSize="19" Foreground="{DynamicResource TextMidBrush}"
+                                <TextBlock Text="평균 식사텀 범위" FontSize="19" Foreground="{DynamicResource TextMidBrush}"
                                            VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <RepeatButton Content="-" Style="{DynamicResource SpinnerRepeatButton}"
@@ -243,6 +263,26 @@
                                     <RepeatButton Content="+" Style="{DynamicResource SpinnerRepeatButton}"
                                             Command="{Binding IncrementBreastfeedCommand}"/>
                                     <TextBlock Text="ml" FontSize="19" VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- 한 끼로 묶는 시간 -->
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="154"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="한 끼로 묶는 시간" FontSize="19" Foreground="{DynamicResource TextMidBrush}"
+                                           VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <RepeatButton Content="-" Style="{DynamicResource SpinnerRepeatButton}"
+                                            Command="{Binding DecrementMealWindowCommand}"/>
+                                    <TextBlock Text="{Binding MealWindowMinutes}" FontSize="21" FontWeight="Bold"
+                                               VerticalAlignment="Center" Margin="8,0" MinWidth="24" TextAlignment="Center"/>
+                                    <RepeatButton Content="+" Style="{DynamicResource SpinnerRepeatButton}"
+                                            Command="{Binding IncrementMealWindowCommand}"/>
+                                    <TextBlock Text="분 (0 = 묶지 않음)" FontSize="19" VerticalAlignment="Center" Margin="4,0,0,0"
                                                Foreground="{DynamicResource TextMidBrush}"/>
                                 </StackPanel>
                             </Grid>
@@ -292,7 +332,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="버전" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="3.2.6" FontSize="19" FontWeight="SemiBold"
+                        <TextBlock Grid.Column="1" Text="3.3.0" FontSize="19" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextLightBrush}"/>
                     </Grid>
                     <!-- 동기화: 2컬럼 (좌: 버튼, 우: 시각정보) -->

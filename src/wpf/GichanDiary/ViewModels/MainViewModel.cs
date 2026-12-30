@@ -25,16 +25,29 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _dateDisplay = "";
     [ObservableProperty] private string _dayDisplay = "";
 
-    // Feed
-    [ObservableProperty] private string _lastFeedInfo = "-";
+    // 식사 (분유 + 이유식 통합)
+    private Meal? _lastMeal;
+    [ObservableProperty] private string _lastMealTime = "-";
+    // 제목 옆 표기: 분유 / 이유 / 분유+이유 (글자색이 달라 나눠서 바인딩)
+    [ObservableProperty] private string _lastMealFeedLabel = "";
+    [ObservableProperty] private string _lastMealPlus = "";
+    [ObservableProperty] private string _lastMealSolidLabel = "";
     [ObservableProperty] private string _feedElapsed = "경과: -";
     [ObservableProperty] private string _nextFeedTime = "-";
     [ObservableProperty] private string _nextFeedRemain = "";
     [ObservableProperty] private double _feedProgressPercent;
     [ObservableProperty] private bool _isNextFeedUrgent;
+    [ObservableProperty] private string _avgFeedInterval = "식사텀 - (24H -)";
+
+    // 분유 / 이유식
+    private BabyEvent? _lastMilk;
+    private BabyEvent? _lastSolid;
+    [ObservableProperty] private string _lastMilkTime = "-";
+    [ObservableProperty] private string _milkElapsed = "-";
     [ObservableProperty] private string _todayFeedSummary = "0ml / 0회";
-    [ObservableProperty] private string _avgFeedInterval = "일일 평균 텀 -";
-    [ObservableProperty] private string _h24AvgFeedInterval = "24H 평균 텀 -";
+    [ObservableProperty] private string _lastSolidTime = "-";
+    [ObservableProperty] private string _solidElapsed = "-";
+    [ObservableProperty] private string _todaySolidSummary = "0g / 0회";
 
     // 예상 B/C (로직만, GUI 미정)
     private DateTime? _nextFeedExpectedB;
@@ -44,10 +57,10 @@ public partial class MainViewModel : ObservableObject
 
     // Bowel
     [ObservableProperty] private string _lastUrineTime = "-";
-    [ObservableProperty] private string _urineElapsed = "경과: -";
+    [ObservableProperty] private string _urineElapsed = "-";
     [ObservableProperty] private string _todayUrineCount = "0회";
     [ObservableProperty] private string _lastStoolTime = "-";
-    [ObservableProperty] private string _stoolElapsed = "경과: -";
+    [ObservableProperty] private string _stoolElapsed = "-";
     [ObservableProperty] private string _todayStoolCount = "0회";
 
     // ── Sync status ────────────────────────────────────────
@@ -104,7 +117,9 @@ public partial class MainViewModel : ObservableObject
             _events = events;
             _calcService.CalculateFeedingIntervals(_events);
             RefreshScoreboard();
-            RefreshCurrentTab();
+            // 리포트에서 알러지를 바로 변경했을 때 선택한 기간과 스크롤 위치를 유지한다
+            if (CurrentView is ReportViewModel report) report.Refresh(_events);
+            else RefreshCurrentTab();
         };
     }
 
@@ -113,6 +128,7 @@ public partial class MainViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         _settings = _settingsService.Load();
+        _calcService.MealWindowMinutes = _settings.MealWindowMinutes;
 
         if (!string.IsNullOrEmpty(_settings.ExcelFilePath)
             && System.IO.File.Exists(_settings.ExcelFilePath))
@@ -197,179 +213,95 @@ public partial class MainViewModel : ObservableObject
             DayDisplay = "";
         }
 
-        // Feed info
-        var lastFeed = _events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderByDescending(e => e.FullDateTime)
-            .FirstOrDefault();
+        // 최근 식사: 분유든 이유식이든 가장 최근 끼니의 시작 시각이 기준
+        var meals = _calcService.GetMeals(_events);
+        _lastMeal = meals.LastOrDefault();
+        LastMealTime = _lastMeal?.Start.ToString("HH:mm") ?? "-";
+        LastMealFeedLabel = _lastMeal?.HasFeeding == true ? "분유" : "";
+        LastMealSolidLabel = _lastMeal?.HasSolid == true ? "이유" : "";
+        LastMealPlus = LastMealFeedLabel != "" && LastMealSolidLabel != "" ? "+" : "";
 
-        if (lastFeed?.FullDateTime != null)
-        {
-            var feedTime = lastFeed.FullDateTime.Value;
-            // 전광판: 제품명 대신 간략 표시 (분유+모유, 분유, 모유)
-            var feedType = (lastFeed.FormulaAmount > 0 && lastFeed.BreastfeedAmount > 0) ? "분유+모유"
-                         : (lastFeed.FormulaAmount > 0) ? "분유"
-                         : (lastFeed.BreastfeedAmount > 0) ? "모유"
-                         : lastFeed.Detail;
-            LastFeedInfo = $"{feedTime:HH:mm} {feedType} {lastFeed.Amount}";
-            UpdateFeedElapsed(now, feedTime);
+        var byTime = _events.Where(e => e.FullDateTime.HasValue).OrderByDescending(e => e.FullDateTime).ToList();
+        _lastMilk = byTime.FirstOrDefault(e => e.IsFeeding);
+        _lastSolid = byTime.FirstOrDefault(e => e.IsSolid);
+        LastMilkTime = _lastMilk?.FullDateTime?.ToString("HH:mm") ?? "-";
+        LastSolidTime = _lastSolid?.FullDateTime?.ToString("HH:mm") ?? "-";
+        TodayFeedSummary = $"{_calcService.GetDailyFeedTotal(_events, now):0}ml / {_calcService.GetDailyFeedCount(_events, now)}회";
+        TodaySolidSummary = $"{_calcService.GetDailySolidTotal(_events, now)}g / {_calcService.GetDailySolidCount(_events, now)}회";
 
-            // Next feed (fixed interval)
-            var nextFeed = _calcService.GetNextExpectedFeed_Fixed(lastFeed, _settings.FixedFeedingInterval);
-            if (nextFeed.HasValue)
-            {
-                NextFeedTime = nextFeed.Value.ToString("HH:mm");
-                var remain = nextFeed.Value - now;
-                if (remain.TotalSeconds > 0)
-                {
-                    NextFeedRemain = $"- {(int)remain.TotalHours}시간 {remain.Minutes}분 남음";
-                    IsNextFeedUrgent = remain.TotalMinutes <= 30;
-                }
-                else
-                {
-                    var over = now - nextFeed.Value;
-                    NextFeedRemain = $"시간 초과! {(int)over.TotalHours}시간{over.Minutes}분";
-                    IsNextFeedUrgent = true;
-                }
+        UpdateMealValues(now);
 
-                // Progress
-                var totalInterval = _settings.FixedFeedingInterval.TotalSeconds;
-                var elapsed = (now - feedTime).TotalSeconds;
-                FeedProgressPercent = Math.Min(100, Math.Max(0, elapsed / totalInterval * 100));
-            }
-            else
-            {
-                NextFeedTime = "-";
-                NextFeedRemain = "";
-                FeedProgressPercent = 0;
-                IsNextFeedUrgent = false;
-            }
-        }
-        else
-        {
-            LastFeedInfo = "-";
-            FeedElapsed = "경과: -";
-            NextFeedTime = "-";
-            NextFeedRemain = "";
-            FeedProgressPercent = 0;
-            IsNextFeedUrgent = false;
-        }
+        // 평균텀 B: 오늘 시작한 끼니 / 평균텀 C: 최근 식사로부터 24시간 전까지의 끼니
+        var avgB = AverageInterval(meals.Where(m => m.Start.Date == now.Date).ToList());
+        var avgC = _lastMeal == null ? null
+            : AverageInterval(meals.Where(m => m.Start >= _lastMeal.Start.AddHours(-24)).ToList());
+        AvgFeedInterval = $"식사텀 {FormatInterval(avgB)} (24H {FormatInterval(avgC)})";
 
-        // Today feed summary
-        var todayTotal = _calcService.GetDailyFeedTotal(_events, now);
-        var todayCount = _calcService.GetDailyFeedCount(_events, now);
-        TodayFeedSummary = $"{todayTotal:0}ml / {todayCount}회";
-
-        // 최근 수유 시각 (예상 B/C 계산용)
-        var lastFeedDt = _events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderByDescending(e => e.FullDateTime)
-            .FirstOrDefault()?.FullDateTime;
-
-        // 평균텀 B: 오늘 날짜 수유만 필터 → 간격 평균
-        TimeSpan? avgTsB = null;
-        var todayFeeds = _events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue && e.Date.Date == now.Date)
-            .OrderBy(e => e.FullDateTime).ToList();
-        if (todayFeeds.Count >= 2)
-        {
-            var intervals = new List<double>();
-            for (int i = 1; i < todayFeeds.Count; i++)
-                intervals.Add((todayFeeds[i].FullDateTime!.Value - todayFeeds[i - 1].FullDateTime!.Value).TotalMinutes);
-            avgTsB = TimeSpan.FromMinutes(intervals.Average());
-            AvgFeedInterval = $"일일 평균 텀 {(int)avgTsB.Value.TotalHours}:{avgTsB.Value.Minutes:D2}";
-        }
-        else
-        {
-            AvgFeedInterval = "일일 평균 텀 -";
-        }
-
-        // 예상 B: 평균텀 B 기준 다음 수유 예상 시간
-        _nextFeedExpectedB = (avgTsB.HasValue && lastFeedDt.HasValue)
-            ? lastFeedDt.Value.Add(avgTsB.Value) : null;
-
-        // 평균텀 C: 최근 수유로부터 24시간 전까지의 수유 간격 평균
-        TimeSpan? avgTsC = null;
-        var allFeeds = _events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderBy(e => e.FullDateTime).ToList();
-        if (allFeeds.Count >= 2 && lastFeedDt.HasValue)
-        {
-            var cutoff = lastFeedDt.Value.AddHours(-24);
-            var h24Feeds = allFeeds.Where(e => e.FullDateTime!.Value >= cutoff).ToList();
-            if (h24Feeds.Count >= 2)
-            {
-                var intervals = new List<double>();
-                for (int i = 1; i < h24Feeds.Count; i++)
-                    intervals.Add((h24Feeds[i].FullDateTime!.Value - h24Feeds[i - 1].FullDateTime!.Value).TotalMinutes);
-                avgTsC = TimeSpan.FromMinutes(intervals.Average());
-                H24AvgFeedInterval = $"24H 평균 텀 {(int)avgTsC.Value.TotalHours}:{avgTsC.Value.Minutes:D2}";
-            }
-            else
-            {
-                H24AvgFeedInterval = "24H 평균 텀 -";
-            }
-        }
-        else
-        {
-            H24AvgFeedInterval = "24H 평균 텀 -";
-        }
-
-        // 예상 C: 평균텀 C 기준 다음 수유 예상 시간
-        _nextFeedExpectedC = (avgTsC.HasValue && lastFeedDt.HasValue)
-            ? lastFeedDt.Value.Add(avgTsC.Value) : null;
+        // 예상 B/C: 각 평균텀 기준 다음 식사 예상 시간
+        _nextFeedExpectedB = avgB.HasValue ? _lastMeal!.Start.Add(avgB.Value) : null;
+        _nextFeedExpectedC = avgC.HasValue ? _lastMeal!.Start.Add(avgC.Value) : null;
 
         // Bowel
         UpdateBowelValues(now);
     }
 
+    private static TimeSpan? AverageInterval(List<Meal> meals)
+        => meals.Count < 2 ? null
+            : TimeSpan.FromTicks((meals[^1].Start - meals[0].Start).Ticks / (meals.Count - 1));
+
+    private static string FormatInterval(TimeSpan? t)
+        => t.HasValue ? $"{(int)t.Value.TotalHours}:{t.Value.Minutes:D2}" : "-";
+
     private void UpdateElapsedValues()
     {
         var now = DateTime.Now;
-
-        // Feed elapsed
-        var lastFeed = _events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderByDescending(e => e.FullDateTime)
-            .FirstOrDefault();
-
-        if (lastFeed?.FullDateTime != null)
-        {
-            var feedTime = lastFeed.FullDateTime.Value;
-            UpdateFeedElapsed(now, feedTime);
-
-            // Progress
-            var totalInterval = _settings.FixedFeedingInterval.TotalSeconds;
-            var elapsed = (now - feedTime).TotalSeconds;
-            FeedProgressPercent = Math.Min(100, Math.Max(0, elapsed / totalInterval * 100));
-
-            // Next feed remain
-            var nextFeed = _calcService.GetNextExpectedFeed_Fixed(lastFeed, _settings.FixedFeedingInterval);
-            if (nextFeed.HasValue)
-            {
-                var remain = nextFeed.Value - now;
-                if (remain.TotalSeconds > 0)
-                {
-                    NextFeedRemain = $"- {(int)remain.TotalHours}시간 {remain.Minutes}분 남음";
-                    IsNextFeedUrgent = remain.TotalMinutes <= 30;
-                }
-                else
-                {
-                    var over = now - nextFeed.Value;
-                    NextFeedRemain = $"시간 초과! {(int)over.TotalHours}시간{over.Minutes}분";
-                    IsNextFeedUrgent = true;
-                }
-            }
-        }
-
-        // Bowel elapsed
+        UpdateMealValues(now);
         UpdateBowelValues(now);
     }
 
-    private void UpdateFeedElapsed(DateTime now, DateTime feedTime)
+    /// <summary>최근/다음 식사와 분유, 이유식의 경과 시간 갱신 (1초마다)</summary>
+    private void UpdateMealValues(DateTime now)
     {
-        var elapsed = now - feedTime;
-        FeedElapsed = $"경과: {(int)elapsed.TotalHours}시간 {elapsed.Minutes}분";
+        MilkElapsed = FormatElapsed(now, _lastMilk?.FullDateTime);
+        SolidElapsed = FormatElapsed(now, _lastSolid?.FullDateTime);
+
+        var nextFeed = _lastMeal == null ? null
+            : _calcService.GetNextExpectedFeed_Fixed(_lastMeal.First, _settings.FixedFeedingInterval);
+        if (nextFeed == null)
+        {
+            FeedElapsed = "경과: -";
+            NextFeedTime = "-";
+            NextFeedRemain = "";
+            FeedProgressPercent = 0;
+            IsNextFeedUrgent = false;
+            return;
+        }
+
+        FeedElapsed = $"경과: {FormatElapsed(now, _lastMeal!.Start)}";
+        NextFeedTime = nextFeed.Value.ToString("HH:mm");
+        var remain = nextFeed.Value - now;
+        if (remain.TotalSeconds > 0)
+        {
+            NextFeedRemain = $"- {(int)remain.TotalHours}시간 {remain.Minutes}분 남음";
+            IsNextFeedUrgent = remain.TotalMinutes <= 30;
+        }
+        else
+        {
+            var over = now - nextFeed.Value;
+            NextFeedRemain = $"시간 초과! {(int)over.TotalHours}시간{over.Minutes}분";
+            IsNextFeedUrgent = true;
+        }
+
+        var totalInterval = _settings.FixedFeedingInterval.TotalSeconds;
+        var elapsed = (now - _lastMeal.Start).TotalSeconds;
+        FeedProgressPercent = Math.Min(100, Math.Max(0, elapsed / totalInterval * 100));
+    }
+
+    private static string FormatElapsed(DateTime now, DateTime? from)
+    {
+        if (from == null) return "-";
+        var t = now - from.Value;
+        return $"{(int)t.TotalHours}시간 {t.Minutes}분";
     }
 
     private void UpdateBowelValues(DateTime now)
@@ -383,12 +315,12 @@ public partial class MainViewModel : ObservableObject
                 .OrderByDescending(e => e.FullDateTime)
                 .FirstOrDefault();
             LastUrineTime = lastUrine?.FullDateTime?.ToString("HH:mm") ?? "-";
-            UrineElapsed = $"경과: {(int)urineElapsed.Value.TotalHours}시간 {urineElapsed.Value.Minutes}분";
+            UrineElapsed = $"{(int)urineElapsed.Value.TotalHours}시간 {urineElapsed.Value.Minutes}분";
         }
         else
         {
             LastUrineTime = "-";
-            UrineElapsed = "경과: -";
+            UrineElapsed = "-";
         }
 
         // Stool
@@ -400,12 +332,12 @@ public partial class MainViewModel : ObservableObject
                 .OrderByDescending(e => e.FullDateTime)
                 .FirstOrDefault();
             LastStoolTime = lastStool?.FullDateTime?.ToString("HH:mm") ?? "-";
-            StoolElapsed = $"경과: {(int)stoolElapsed.Value.TotalHours}시간 {stoolElapsed.Value.Minutes}분";
+            StoolElapsed = $"{(int)stoolElapsed.Value.TotalHours}시간 {stoolElapsed.Value.Minutes}분";
         }
         else
         {
             LastStoolTime = "-";
-            StoolElapsed = "경과: -";
+            StoolElapsed = "-";
         }
 
         // Today counts
@@ -419,6 +351,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ToggleTheme()
     {
+        _settings = _settingsService.Load(); // 다른 화면에서 저장한 설정을 덮어쓰지 않도록 다시 읽는다
         var newTheme = _settings.Theme == "Dark" ? "Light" : "Dark";
         _settings.Theme = newTheme;
         _settingsService.Save(_settings);
@@ -459,7 +392,7 @@ public partial class MainViewModel : ObservableObject
     private void ShowEntry()
     {
         SelectedTab = "기록";
-        var entryVm = new EventEntryViewModel(_dataService, _calcService, _settingsService);
+        var entryVm = new EventEntryViewModel(_dataService, _calcService, _settingsService, _events);
         entryVm.EventSaved += OnEventSaved;
         CurrentView = entryVm;
     }
@@ -478,7 +411,7 @@ public partial class MainViewModel : ObservableObject
     public void EditEvent(BabyEvent evt)
     {
         SelectedTab = "기록";
-        var entryVm = new EventEntryViewModel(_dataService, _calcService, _settingsService);
+        var entryVm = new EventEntryViewModel(_dataService, _calcService, _settingsService, _events);
         entryVm.LoadForEdit(evt);
         entryVm.EventSaved += async () =>
         {
@@ -493,7 +426,7 @@ public partial class MainViewModel : ObservableObject
     private void ShowReport()
     {
         SelectedTab = "리포트";
-        var vm = new ReportViewModel(_calcService, _settingsService);
+        var vm = new ReportViewModel(_calcService, _settingsService, _dataService);
         vm.Refresh(_events);
         CurrentView = vm;
     }
@@ -522,6 +455,7 @@ public partial class MainViewModel : ObservableObject
         vm.SettingsSaved += async () =>
         {
             _settings = _settingsService.Load();
+            _calcService.MealWindowMinutes = _settings.MealWindowMinutes;
             UpdateWindowTitle();
             if (!string.IsNullOrEmpty(_settings.ExcelFilePath)
                 && System.IO.File.Exists(_settings.ExcelFilePath))

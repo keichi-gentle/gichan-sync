@@ -3,8 +3,10 @@ using CommunityToolkit.Mvvm.Input;
 using GichanDiary.Models;
 using GichanDiary.Services;
 using LiveChartsCore;
+using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
+using LiveChartsCore.SkiaSharpView.Painting.Effects;
 using SkiaSharp;
 
 namespace GichanDiary.ViewModels;
@@ -13,6 +15,7 @@ public partial class ReportViewModel : ObservableObject
 {
     private readonly ICalculationService _calcService;
     private readonly ISettingsService _settingsService;
+    private readonly IDataService _dataService;
     private List<BabyEvent> _allEvents = new();
 
     // ── Period filter ──────────────────────────────────────
@@ -20,26 +23,33 @@ public partial class ReportViewModel : ObservableObject
     public List<string> PeriodOptions { get; } = new() { "1일", "3일", "7일", "14일", "30일", "전체" };
 
     // ── Today summary ──────────────────────────────────────
-    [ObservableProperty] private string _todayFeedCount = "0회";
-    [ObservableProperty] private string _todayFeedTotal = "0ml";
+    [ObservableProperty] private string _todayFeed = "0ml / 0회";
+    [ObservableProperty] private string _todaySolid = "0g / 0회";
     [ObservableProperty] private string _todayUrineCount = "0";
     [ObservableProperty] private string _todayStoolCount = "0";
     [ObservableProperty] private string _avgFeedInterval = "-";
     [ObservableProperty] private string _avgFeedAmount = "-";
+    [ObservableProperty] private string _avgSolidAmount = "-";
     [ObservableProperty] private string _lastHeight = "-";
     [ObservableProperty] private string _lastWeight = "-";
 
-    // ── Chart 1: 일별 수유량 추이 (Line) ───────────────────
+    // ── 알러지 확인 목록 (기간과 상관없이 전체 기록) ───────
+    [ObservableProperty] private List<AllergyEntry> _rejectedAllergens = new();
+    [ObservableProperty] private List<AllergyEntry> _waitingAllergens = new();
+    [ObservableProperty] private List<AllergyEntry> _passedAllergens = new();
+    [ObservableProperty] private string _allergyMessage = "";
+
+    // ── Chart 1: 일별 수유/이유식 추이 (Line) ───────────────────
     [ObservableProperty] private ISeries[] _dailyFeedSeries = Array.Empty<ISeries>();
     [ObservableProperty] private Axis[] _dailyFeedXAxes = Array.Empty<Axis>();
     [ObservableProperty] private Axis[] _dailyFeedYAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _dailyFeedTitle = "일별 수유량 추이";
+    [ObservableProperty] private string _dailyFeedSuffix = "";
 
-    // ── Chart 2: 수유텀 분포 (Bar) ─────────────────────────
+    // ── Chart 2: 식사텀 분포 (Bar) ─────────────────────────
     [ObservableProperty] private ISeries[] _feedIntervalSeries = Array.Empty<ISeries>();
     [ObservableProperty] private Axis[] _feedIntervalXAxes = Array.Empty<Axis>();
     [ObservableProperty] private Axis[] _feedIntervalYAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _feedIntervalTitle = "수유텀 분포";
+    [ObservableProperty] private string _feedIntervalTitle = "식사텀 분포";
 
     // ── Chart 3: 일별 배변 횟수 (Stacked bar) ──────────────
     [ObservableProperty] private ISeries[] _dailyBowelSeries = Array.Empty<ISeries>();
@@ -47,17 +57,17 @@ public partial class ReportViewModel : ObservableObject
     [ObservableProperty] private Axis[] _dailyBowelYAxes = Array.Empty<Axis>();
     [ObservableProperty] private string _dailyBowelTitle = "일별 배변 횟수";
 
-    // ── Chart 4: 1회 수유량 변화 (Line) ────────────────────
+    // ── Chart 4: 1회 수유/이유식 변화 (Line) ────────────────────
     [ObservableProperty] private ISeries[] _feedAmountSeries = Array.Empty<ISeries>();
     [ObservableProperty] private Axis[] _feedAmountXAxes = Array.Empty<Axis>();
     [ObservableProperty] private Axis[] _feedAmountYAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _feedAmountTitle = "1회 수유량 변화 추이";
+    [ObservableProperty] private string _feedAmountSuffix = "";
 
-    // ── Chart: 최근 수유텀 추이 (Line, 직선) ────────────────
+    // ── Chart: 최근 식사텀 추이 (Line, 직선) ────────────────
     [ObservableProperty] private ISeries[] _feedIntervalTrendSeries = Array.Empty<ISeries>();
     [ObservableProperty] private Axis[] _feedIntervalTrendXAxes = Array.Empty<Axis>();
     [ObservableProperty] private Axis[] _feedIntervalTrendYAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _feedIntervalTrendTitle = "최근 수유텀 추이";
+    [ObservableProperty] private string _feedIntervalTrendTitle = "최근 식사텀 추이";
 
     // ── Chart 5: 카테고리별 이벤트 비율 (Pie) ──────────────
     [ObservableProperty] private ISeries[] _categoryPieSeries = Array.Empty<ISeries>();
@@ -69,28 +79,25 @@ public partial class ReportViewModel : ObservableObject
     [ObservableProperty] private Axis[] _dailyCategoryYAxes = Array.Empty<Axis>();
     [ObservableProperty] private string _dailyCategoryTitle = "일별 이벤트 현황";
 
-    // ── Chart 7: 키 변화량 (Line) ────────────────────────
-    [ObservableProperty] private ISeries[] _heightSeries = Array.Empty<ISeries>();
-    [ObservableProperty] private Axis[] _heightXAxes = Array.Empty<Axis>();
-    [ObservableProperty] private Axis[] _heightYAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _heightTitle = "키 변화량";
-
-    // ── Chart 8: 몸무게 변화량 (Line) ─────────────────────
-    [ObservableProperty] private ISeries[] _weightSeries = Array.Empty<ISeries>();
-    [ObservableProperty] private Axis[] _weightXAxes = Array.Empty<Axis>();
-    [ObservableProperty] private Axis[] _weightYAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _weightTitle = "몸무게 변화량";
+    // ── Chart 7: 키/몸무게 변화량 (Line, 왼쪽 cm / 오른쪽 kg) ──
+    [ObservableProperty] private ISeries[] _bodySeries = Array.Empty<ISeries>();
+    [ObservableProperty] private Axis[] _bodyXAxes = Array.Empty<Axis>();
+    [ObservableProperty] private Axis[] _bodyYAxes = Array.Empty<Axis>();
+    [ObservableProperty] private string _bodySuffix = "";
 
     // ── Shared chart colors (테마별 — 생성 시 결정) ─────────
     private static readonly SKTypeface KoreanTypeface = SKTypeface.FromFamilyName("Malgun Gothic");
     private static readonly SKColor FeedColor = SKColor.Parse("#1E8070");
     private static readonly SKColor BowelColor = SKColor.Parse("#B88020");
+    private static readonly SKColor MealColor = SKColor.Parse("#A09070");  // 식사텀(분유+이유식 통합)
     private static readonly SKColor UrineColor = SKColor.Parse("#D4B840");
     private static readonly SKColor StoolColor = SKColor.Parse("#8B4513");
 
     // 축/범례 색상 — ViewModel 생성 시 테마에 따라 결정
     private readonly SKColor LabelColor;
     private readonly SKColor GridColor;
+    private readonly SKColor SolidColor;
+    private readonly SKColor HeightColor;
 
     // 툴팁: 고정색 (짙은 남색 배경 + 밝은 글자 → 양 테마 OK)
     public SolidColorPaint TooltipBgPaint { get; } = new(new SKColor(0x2C, 0x34, 0x48));
@@ -101,10 +108,11 @@ public partial class ReportViewModel : ObservableObject
     // 범례: 테마별
     public SolidColorPaint LegendTextPaint { get; }
 
-    public ReportViewModel(ICalculationService calcService, ISettingsService settingsService)
+    public ReportViewModel(ICalculationService calcService, ISettingsService settingsService, IDataService dataService)
     {
         _calcService = calcService;
         _settingsService = settingsService;
+        _dataService = dataService;
 
         var isDark = _settingsService.Load().Theme == "Dark";
         if (isDark)
@@ -112,12 +120,16 @@ public partial class ReportViewModel : ObservableObject
             // Dark: 밝은 회색 축 라벨, 어두운 그리드
             LabelColor = new SKColor(0xA0, 0xB0, 0xC0);
             GridColor = new SKColor(0x3A, 0x42, 0x58);
+            SolidColor = SKColor.Parse("#BC82A2");
+            HeightColor = SKColor.Parse("#A578CC");
         }
         else
         {
             // Light: 진한 글자, 밝은 그리드
             LabelColor = new SKColor(0x30, 0x38, 0x48);
             GridColor = new SKColor(0xA0, 0xA8, 0xB4);
+            SolidColor = SKColor.Parse("#6A3456");
+            HeightColor = SKColor.Parse("#604080");
         }
         LegendTextPaint = new SolidColorPaint(LabelColor) { SKTypeface = KoreanTypeface };
     }
@@ -126,7 +138,46 @@ public partial class ReportViewModel : ObservableObject
     public void Refresh(List<BabyEvent> events)
     {
         _allEvents = events;
+        RefreshAllergies();
         RefreshCharts();
+    }
+
+    // ── 알러지 확인 목록 ───────────────────────────────────
+    private void RefreshAllergies()
+    {
+        var all = AllergySummary.Build(_allEvents);
+        RejectedAllergens = all.Where(a => a.Status == AllergyStatus.불가).ToList();
+        WaitingAllergens = all.Where(a => a.Status == AllergyStatus.확인중).ToList();
+        PassedAllergens = all.Where(a => a.Status == AllergyStatus.통과).ToList();
+    }
+
+    [RelayCommand]
+    private Task PassAllergen(AllergyEntry entry) => ChangeAllergenAsync(entry, AllergyStatus.통과);
+
+    [RelayCommand]
+    private Task RejectAllergen(AllergyEntry entry) => ChangeAllergenAsync(entry, AllergyStatus.불가);
+
+    /// <summary>'확인 중'으로 적은 가장 최근 기록의 상태를 바꿔 저장한다.</summary>
+    private async Task ChangeAllergenAsync(AllergyEntry entry, AllergyStatus status)
+    {
+        var evt = entry.WaitingEvent;
+        if (evt == null) return;
+
+        var before = evt.Allergens;
+        evt.Allergens = before.Select(a => a.Name == entry.Name ? a with { Status = status } : a).ToList();
+        try
+        {
+            await _dataService.UpdateEventAsync(evt);
+            AllergyMessage = $"{entry.Name}: {AllergenFormat.ToText(status)}(으)로 변경했습니다.";
+            LogService.Event($"알러지 변경: {entry.Name} {AllergenFormat.ToText(status)} ({evt.FullDateTime:yyyy/MM/dd HH:mm})");
+        }
+        catch (Exception ex)
+        {
+            evt.Allergens = before;
+            AllergyMessage = $"변경 실패: {ex.Message}";
+            LogService.System($"알러지 변경 실패: {ex.Message}");
+        }
+        RefreshAllergies();
     }
 
     private Axis[] MakeYAxes(string? name = null) => new Axis[]
@@ -153,14 +204,8 @@ public partial class ReportViewModel : ObservableObject
         var filtered = FilterByPeriod(_allEvents);
         CategoryPieTitle = $"카테고리별 이벤트 비율 ({SelectedPeriod})";
         UpdateTodaySummary(filtered);
-        var dailyTotals = filtered
-            .Where(e => e.IsFeeding)
-            .GroupBy(e => e.Date.Date)
-            .Select(g => (double)g.Sum(e => e.TotalFeedAmount))
-            .ToList();
-        AvgFeedAmount = dailyTotals.Count > 0
-            ? $"{dailyTotals.Average():0}ml"
-            : "-";
+        AvgFeedAmount = DailyAverage(filtered.Where(e => e.IsFeeding), e => e.TotalFeedAmount, "ml");
+        AvgSolidAmount = DailyAverage(filtered.Where(e => e.IsSolid), e => e.SolidAmount ?? 0, "g");
         BuildDailyFeedChart(filtered);
         BuildFeedIntervalTrendChart(filtered);
         BuildFeedIntervalChart(filtered);
@@ -168,9 +213,30 @@ public partial class ReportViewModel : ObservableObject
         BuildFeedAmountChart(filtered);
         BuildCategoryPieChart(filtered);
         BuildDailyCategoryChart(filtered);
-        BuildHeightChart(filtered);
-        BuildWeightChart(filtered);
+        BuildBodyChart(filtered);
     }
+
+    /// <summary>기록이 있는 날의 하루 합계 평균</summary>
+    private static string DailyAverage(IEnumerable<BabyEvent> events, Func<BabyEvent, int> amount, string unit)
+    {
+        var totals = events.GroupBy(e => e.Date.Date).Select(g => g.Sum(amount)).ToList();
+        return totals.Count > 0 ? $"{totals.Average():0}{unit}" : "-";
+    }
+
+    /// <summary>수유/이유식 선. X는 라벨 순번이라 두 선이 같은 시간 축을 쓰고, 빈 날은 이어서 그린다.</summary>
+    private static LineSeries<ObservablePoint> AmountLine(string name, string unit, SKColor color,
+        IEnumerable<ObservablePoint> points, string[] labels, double size) => new()
+    {
+        Values = points.ToArray(),
+        Stroke = new SolidColorPaint(color, 2),
+        Fill = null,
+        LineSmoothness = 0,
+        GeometrySize = size,
+        GeometryStroke = new SolidColorPaint(color, 2),
+        GeometryFill = new SolidColorPaint(color),
+        Name = $"{name} ({unit})",
+        YToolTipLabelFormatter = p => $"{labels[(int)p.Model!.X!.Value]}  {name} {p.Model.Y:0}{unit}"
+    };
 
     // ── Period filter ──────────────────────────────────────
     private List<BabyEvent> FilterByPeriod(List<BabyEvent> events)
@@ -195,14 +261,12 @@ public partial class ReportViewModel : ObservableObject
     private void UpdateTodaySummary(List<BabyEvent> filtered)
     {
         var now = DateTime.Now;
-        var todayCount = _calcService.GetDailyFeedCount(_allEvents, now);
-        var todayTotal = _calcService.GetDailyFeedTotal(_allEvents, now);
         var summary = _calcService.GetDailySummary(_allEvents, now);
         // 리포트: 기간 필터된 전체 데이터 기반 평균 (recentCount=0 → 전체)
         var avgInterval = _calcService.GetAverageFeedingInterval(filtered, 0);
 
-        TodayFeedCount = $"{todayCount}회";
-        TodayFeedTotal = $"{todayTotal:0}ml";
+        TodayFeed = $"{_calcService.GetDailyFeedTotal(_allEvents, now):0}ml / {_calcService.GetDailyFeedCount(_allEvents, now)}회";
+        TodaySolid = $"{_calcService.GetDailySolidTotal(_allEvents, now)}g / {_calcService.GetDailySolidCount(_allEvents, now)}회";
         TodayUrineCount = $"{summary.UrineCount}";
         TodayStoolCount = $"{summary.StoolCount}";
         AvgFeedInterval = avgInterval.HasValue
@@ -226,65 +290,48 @@ public partial class ReportViewModel : ObservableObject
         return m.Success ? m.Groups[1].Value : "-";
     }
 
-    // ── Chart 1: 일별 수유량 추이 ──────────────────────────
+    // ── Chart 1: 일별 수유/이유식 추이 ─────────────────────
     private void BuildDailyFeedChart(List<BabyEvent> events)
     {
-        var feedEvents = events.Where(e => e.IsFeeding).ToList();
-        var grouped = feedEvents
-            .GroupBy(e => e.Date.Date)
-            .OrderBy(g => g.Key)
-            .ToList();
+        var days = events.Where(e => e.IsFeeding || e.IsSolid)
+            .GroupBy(e => e.Date.Date).OrderBy(g => g.Key).ToList();
+        var labels = days.Select(g => g.Key.ToString("M/d")).ToArray();
 
-        var dates = grouped.Select(g => g.Key).ToArray();
-        var values = grouped.Select(g => (double)g.Sum(e => e.TotalFeedAmount)).ToArray();
+        IEnumerable<ObservablePoint> Points(Func<BabyEvent, bool> kind, Func<BabyEvent, int> amount)
+            => days.Select((g, i) => (Items: g.Where(kind).ToList(), i))
+                .Where(x => x.Items.Count > 0)
+                .Select(x => new ObservablePoint(x.i, x.Items.Sum(amount)));
 
-        var dailyLabels = dates.Select(d => d.ToString("M/d")).ToArray();
-        DailyFeedTitle = "일별 수유량 추이" + (values.Length == 0 ? " 데이터 없음" : "");
+        DailyFeedSuffix = days.Count == 0 ? " 데이터 없음" : "";
         DailyFeedSeries = new ISeries[]
         {
-            new LineSeries<double>
-            {
-                Values = values,
-                Stroke = new SolidColorPaint(FeedColor, 3),
-                Fill = new SolidColorPaint(FeedColor.WithAlpha(40)),
-                GeometrySize = 8,
-                GeometryStroke = new SolidColorPaint(FeedColor, 2),
-                GeometryFill = new SolidColorPaint(FeedColor),
-                Name = "일별 수유량",
-                YToolTipLabelFormatter = point => $"{dailyLabels[(int)point.Index]}: {point.Coordinate.PrimaryValue:0}ml"
-            }
+            AmountLine("수유", "ml", FeedColor, Points(e => e.IsFeeding, e => e.TotalFeedAmount), labels, 8),
+            AmountLine("이유식", "g", SolidColor, Points(e => e.IsSolid, e => e.SolidAmount ?? 0), labels, 8),
         };
 
         DailyFeedXAxes = new Axis[]
         {
             new Axis
             {
-                Labels = dates.Select(d => d.ToString("M/d")).ToArray(),
+                Labels = labels,
                 LabelsPaint = new SolidColorPaint(LabelColor),
                 SeparatorsPaint = new SolidColorPaint(GridColor),
                 TextSize = 15,
-                LabelsRotation = dates.Length > 14 ? 45 : 0
+                LabelsRotation = labels.Length > 14 ? 45 : 0
             }
         };
 
-        DailyFeedYAxes = MakeYAxes("ml");
+        DailyFeedYAxes = MakeYAxes("ml · g");
     }
 
-    // ── Chart 2: 수유텀 분포 ───────────────────────────────
+    // ── Chart 2: 식사텀 분포 ───────────────────────────────
     private void BuildFeedIntervalChart(List<BabyEvent> events)
     {
-        var feedEvents = events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderBy(e => e.FullDateTime)
+        var intervals = _calcService.GetMeals(events)
+            .Select(m => m.First.FeedingInterval)
+            .Where(t => t is { TotalHours: > 0 and < 12 })
+            .Select(t => t!.Value.TotalMinutes)
             .ToList();
-
-        var intervals = new List<double>();
-        for (int i = 1; i < feedEvents.Count; i++)
-        {
-            var diff = feedEvents[i].FullDateTime!.Value - feedEvents[i - 1].FullDateTime!.Value;
-            if (diff.TotalHours > 0 && diff.TotalHours < 12)
-                intervals.Add(diff.TotalMinutes);
-        }
 
         // Group into 30-min buckets: ~1h, ~1.5h, ~2h, ~2.5h, ~3h, ~3.5h, ~4h, ~4.5h, 5h+
         var bucketLabels = new[] { "~1h", "~1.5h", "~2h", "~2.5h", "~3h", "~3.5h", "~4h", "~4.5h", "5h+" };
@@ -307,15 +354,15 @@ public partial class ReportViewModel : ObservableObject
             bucketCounts[idx]++;
         }
 
-        FeedIntervalTitle = "수유텀 분포" + (intervals.Count == 0 ? " 데이터 없음" : "");
+        FeedIntervalTitle = "식사텀 분포" + (intervals.Count == 0 ? " 데이터 없음" : "");
         FeedIntervalSeries = new ISeries[]
         {
             new ColumnSeries<double>
             {
                 Values = bucketCounts,
-                Fill = new SolidColorPaint(FeedColor),
+                Fill = new SolidColorPaint(MealColor),
                 Stroke = null,
-                Name = "수유텀 분포",
+                Name = "식사텀 분포",
                 MaxBarWidth = 30,
                 YToolTipLabelFormatter = point => $"{bucketLabels[(int)point.Index]}: {point.Coordinate.PrimaryValue:0}건"
             }
@@ -386,36 +433,25 @@ public partial class ReportViewModel : ObservableObject
         DailyBowelYAxes = MakeYAxes();
     }
 
-    // ── Chart 4: 1회 수유량 변화 추이 ──────────────────────
+    // ── Chart 4: 1회 수유/이유식 변화 추이 ─────────────────
     private void BuildFeedAmountChart(List<BabyEvent> events)
     {
-        var feedEvents = events
-            .Where(e => e.IsFeeding && e.TotalFeedAmount > 0 && e.FullDateTime.HasValue)
+        var amounts = events
+            .Where(e => e.FullDateTime.HasValue && (e.TotalFeedAmount > 0 || e.SolidAmount > 0) && (e.IsFeeding || e.IsSolid))
             .OrderBy(e => e.FullDateTime)
             .ToList();
+        var fullLabels = amounts.Select(e => e.FullDateTime!.Value.ToString("M/d H:mm")).ToArray();
 
-        var values = feedEvents.Select(e => (double)e.TotalFeedAmount).ToArray();
-        var fullLabels = feedEvents.Select(e => e.FullDateTime!.Value.ToString("M/d H:mm")).ToArray();
+        IEnumerable<ObservablePoint> Points(bool solid) => amounts
+            .Select((e, i) => (Event: e, Index: i))
+            .Where(x => x.Event.IsSolid == solid)
+            .Select(x => new ObservablePoint(x.Index, solid ? x.Event.SolidAmount : x.Event.TotalFeedAmount));
 
-        FeedAmountTitle = "1회 수유량 변화 추이" + (values.Length == 0 ? " 데이터 없음" : "");
+        FeedAmountSuffix = amounts.Count == 0 ? " 데이터 없음" : "";
         FeedAmountSeries = new ISeries[]
         {
-            new LineSeries<double>
-            {
-                Values = values,
-                Stroke = new SolidColorPaint(FeedColor, 2),
-                Fill = null,
-                GeometrySize = 6,
-                GeometryStroke = new SolidColorPaint(FeedColor, 2),
-                GeometryFill = new SolidColorPaint(FeedColor),
-                Name = "수유량",
-                YToolTipLabelFormatter = point =>
-                {
-                    var idx = (int)point.Index;
-                    var timeLabel = idx >= 0 && idx < fullLabels.Length ? fullLabels[idx] : "";
-                    return $"{timeLabel}  {point.Coordinate.PrimaryValue:0}ml";
-                }
-            }
+            AmountLine("수유", "ml", FeedColor, Points(false), fullLabels, 6),
+            AmountLine("이유식", "g", SolidColor, Points(true), fullLabels, 6),
         };
 
         // X축: 데이터 많으면 적절 간격으로 라벨 표시 (최대 20개)
@@ -434,42 +470,33 @@ public partial class ReportViewModel : ObservableObject
                 LabelsRotation = 45
             }
         };
-        FeedAmountYAxes = MakeYAxes("ml");
+        FeedAmountYAxes = MakeYAxes("ml · g");
     }
 
-    // ── Chart: 최근 수유텀 추이 (Line, 직선) ────────────────
+    // ── Chart: 최근 식사텀 추이 (Line, 직선) ────────────────
     private void BuildFeedIntervalTrendChart(List<BabyEvent> events)
     {
-        var feedEvents = events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderBy(e => e.FullDateTime)
+        var points = _calcService.GetMeals(events)
+            .Where(m => m.First.FeedingInterval is { TotalHours: > 0 and <= 24 })
+            .Select(m => (Date: m.Start, Hours: m.First.FeedingInterval!.Value.TotalHours))
             .ToList();
-
-        var points = new List<(DateTime Date, double Hours)>();
-        for (int i = 1; i < feedEvents.Count; i++)
-        {
-            var diff = feedEvents[i].FullDateTime!.Value - feedEvents[i - 1].FullDateTime!.Value;
-            var hours = diff.TotalHours;
-            if (hours > 0 && hours <= 24)
-                points.Add((feedEvents[i].FullDateTime!.Value, hours));
-        }
 
         var values = points.Select(p => p.Hours).ToArray();
         var fullLabels = points.Select(p => p.Date.ToString("M/d H:mm")).ToArray();
 
-        FeedIntervalTrendTitle = "최근 수유텀 추이" + (values.Length == 0 ? " 데이터 없음" : "");
+        FeedIntervalTrendTitle = "최근 식사텀 추이" + (values.Length == 0 ? " 데이터 없음" : "");
         FeedIntervalTrendSeries = new ISeries[]
         {
             new LineSeries<double>
             {
                 Values = values,
-                Stroke = new SolidColorPaint(FeedColor, 2),
+                Stroke = new SolidColorPaint(MealColor, 2),
                 Fill = null,
                 GeometrySize = 6,
-                GeometryStroke = new SolidColorPaint(FeedColor, 2),
-                GeometryFill = new SolidColorPaint(FeedColor),
+                GeometryStroke = new SolidColorPaint(MealColor, 2),
+                GeometryFill = new SolidColorPaint(MealColor),
                 LineSmoothness = 0, // 직선
-                Name = "수유텀",
+                Name = "식사텀",
                 YToolTipLabelFormatter = point =>
                 {
                     var idx = (int)point.Index;
@@ -505,6 +532,7 @@ public partial class ReportViewModel : ObservableObject
         var categoryColors = new Dictionary<EventCategory, SKColor>
         {
             { EventCategory.수유, SKColor.Parse("#1E8070") },
+            { EventCategory.이유식, SolidColor },
             { EventCategory.배변, SKColor.Parse("#B88020") },
             { EventCategory.위생관리, SKColor.Parse("#305898") },
             { EventCategory.신체측정, SKColor.Parse("#704890") },
@@ -515,6 +543,7 @@ public partial class ReportViewModel : ObservableObject
         var categoryNames = new Dictionary<EventCategory, string>
         {
             { EventCategory.수유, "수유" },
+            { EventCategory.이유식, "이유식" },
             { EventCategory.배변, "배변" },
             { EventCategory.위생관리, "위생" },
             { EventCategory.신체측정, "신체" },
@@ -556,6 +585,7 @@ public partial class ReportViewModel : ObservableObject
         var categoryColors = new Dictionary<EventCategory, SKColor>
         {
             { EventCategory.수유, SKColor.Parse("#1E8070") },
+            { EventCategory.이유식, SolidColor },
             { EventCategory.배변, SKColor.Parse("#B88020") },
             { EventCategory.위생관리, SKColor.Parse("#305898") },
             { EventCategory.신체측정, SKColor.Parse("#704890") },
@@ -565,6 +595,7 @@ public partial class ReportViewModel : ObservableObject
         var categoryNames = new Dictionary<EventCategory, string>
         {
             { EventCategory.수유, "수유" },
+            { EventCategory.이유식, "이유식" },
             { EventCategory.배변, "배변" },
             { EventCategory.위생관리, "위생" },
             { EventCategory.신체측정, "신체" },
@@ -623,112 +654,71 @@ public partial class ReportViewModel : ObservableObject
         DailyCategoryYAxes = MakeYAxes();
     }
 
-    // ── Chart 7: 키 변화량 ─────────────────────────────────
-    private static readonly SKColor BodyColor = SKColor.Parse("#704890");
-
-    private void BuildHeightChart(List<BabyEvent> filtered)
+    // ── Chart 7: 키/몸무게 변화량 ──────────────────────────
+    private void BuildBodyChart(List<BabyEvent> filtered)
     {
         // 14일 이하 기간은 전체에서 최근 10개 (측정 주기가 길어 짧은 기간엔 데이터 부족)
-        var shortPeriod = SelectedPeriod == "1일" || SelectedPeriod == "3일" || SelectedPeriod == "7일" || SelectedPeriod == "14일";
-        var source = shortPeriod ? _allEvents : filtered;
-        var data = source
-            .Where(e => e.Category == EventCategory.신체측정 && e.Detail != null && e.Detail.Contains("키") && e.FullDateTime.HasValue)
+        var shortPeriod = SelectedPeriod is "1일" or "3일" or "7일" or "14일";
+        var data = (shortPeriod ? _allEvents : filtered)
+            .Where(e => e.Category == EventCategory.신체측정 && e.FullDateTime.HasValue)
             .OrderBy(e => e.FullDateTime)
-            .Select(e => {
-                var m = System.Text.RegularExpressions.Regex.Match(e.Detail!, @"키\s*([\d.]+)");
-                return m.Success ? (Date: e.FullDateTime!.Value, Val: double.Parse(m.Groups[1].Value)) : (Date: e.FullDateTime!.Value, Val: 0.0);
-            })
-            .Where(x => x.Val > 0)
+            .Select(e => (Date: e.FullDateTime!.Value,
+                Height: ParseBody(e.Detail, @"키\s*([\d.]+)"),
+                Weight: ParseBody(e.Detail, @"몸무게\s*([\d.]+)")))
+            .Where(x => x.Height.HasValue || x.Weight.HasValue)
             .ToList();
         if (shortPeriod && data.Count > 10) data = data.Skip(data.Count - 10).ToList();
+        var labels = data.Select(x => x.Date.ToString("M/d")).ToArray();
 
-        var baseTitle = "키 변화량";
-        var suffix = shortPeriod ? " 최근 10개 고정 (14일 이하 선택)" : "";
-        HeightTitle = baseTitle + suffix + (data.Count == 0 ? " 데이터 없음" : "");
+        BodySuffix = (shortPeriod ? " 최근 10개 고정 (14일 이하 선택)" : "") + (data.Count == 0 ? " 데이터 없음" : "");
+
+        LineSeries<ObservablePoint> Line(string name, string unit, SKColor color, Func<int, double?> value, int axis) => new()
+        {
+            Values = Enumerable.Range(0, data.Count).Where(i => value(i).HasValue)
+                .Select(i => new ObservablePoint(i, value(i))).ToArray(),
+            Stroke = new SolidColorPaint(color, 2) { PathEffect = axis == 1 ? new DashEffect(new float[] { 6, 4 }) : null },
+            Fill = null,
+            LineSmoothness = 0,
+            GeometrySize = 8,
+            GeometryStroke = new SolidColorPaint(color, 2),
+            GeometryFill = new SolidColorPaint(color),
+            Name = $"{name} ({unit})",
+            ScalesYAt = axis,
+            YToolTipLabelFormatter = p => $"{labels[(int)p.Model!.X!.Value]}  {name} {p.Model.Y:0.0#}{unit}"
+        };
 
         // 항상 Series 생성 (빈 values여도) — LiveCharts2가 이전 렌더링을 갱신하도록
-        HeightSeries = new ISeries[]
+        BodySeries = new ISeries[]
         {
-            new LineSeries<double>
-            {
-                Values = data.Select(x => x.Val).ToArray(),
-                Stroke = new SolidColorPaint(BodyColor, 2),
-                Fill = null,
-                GeometrySize = 8,
-                GeometryStroke = new SolidColorPaint(BodyColor, 2),
-                GeometryFill = new SolidColorPaint(BodyColor),
-                Name = "키",
-                YToolTipLabelFormatter = p =>
-                {
-                    var idx = (int)p.Index;
-                    var label = idx >= 0 && idx < data.Count ? data[idx].Date.ToString("M/d") : "";
-                    return $"{label}  키: {p.Coordinate.PrimaryValue:0.0} cm";
-                }
-            }
+            Line("키", "cm", HeightColor, i => data[i].Height, 0),
+            Line("몸무게", "kg", MealColor, i => data[i].Weight, 1),
         };
-        HeightXAxes = new Axis[]
+        BodyXAxes = new Axis[]
         {
             new Axis
             {
-                Labels = data.Count > 0 ? data.Select(x => x.Date.ToString("M/d")).ToArray() : new[] { "" },
+                Labels = labels.Length > 0 ? labels : new[] { "" },
                 LabelsPaint = new SolidColorPaint(LabelColor) { SKTypeface = KoreanTypeface },
                 SeparatorsPaint = new SolidColorPaint(GridColor),
                 TextSize = 13
             }
         };
-        HeightYAxes = MakeYAxes("cm");
+        var left = MakeYAxes("cm")[0];
+        var right = MakeYAxes("kg")[0];
+        right.Position = LiveChartsCore.Measure.AxisPosition.End;
+        right.SeparatorsPaint = null;
+        if (data.Count == 1)
+        {
+            // 한 번만 잰 기간은 두 점이 가운데에 겹치므로 키를 위로, 몸무게를 아래로 벌린다
+            if (data[0].Height is { } h) { left.MinLimit = h - 10; left.MaxLimit = h + 5; }
+            if (data[0].Weight is { } w) { right.MinLimit = w - 1; right.MaxLimit = w + 2; }
+        }
+        BodyYAxes = new[] { left, right };
     }
 
-    // ── Chart 8: 몸무게 변화량 ────────────────────────────
-    private void BuildWeightChart(List<BabyEvent> filtered)
+    private static double? ParseBody(string? detail, string pattern)
     {
-        var shortPeriod = SelectedPeriod == "1일" || SelectedPeriod == "3일" || SelectedPeriod == "7일" || SelectedPeriod == "14일";
-        var source = shortPeriod ? _allEvents : filtered;
-        var data = source
-            .Where(e => e.Category == EventCategory.신체측정 && e.Detail != null && e.Detail.Contains("몸무게") && e.FullDateTime.HasValue)
-            .OrderBy(e => e.FullDateTime)
-            .Select(e => {
-                var m = System.Text.RegularExpressions.Regex.Match(e.Detail!, @"몸무게\s*([\d.]+)");
-                return m.Success ? (Date: e.FullDateTime!.Value, Val: double.Parse(m.Groups[1].Value)) : (Date: e.FullDateTime!.Value, Val: 0.0);
-            })
-            .Where(x => x.Val > 0)
-            .ToList();
-        if (shortPeriod && data.Count > 10) data = data.Skip(data.Count - 10).ToList();
-
-        var baseTitle = "몸무게 변화량";
-        var suffix = shortPeriod ? " 최근 10개 고정 (14일 이하 선택)" : "";
-        WeightTitle = baseTitle + suffix + (data.Count == 0 ? " 데이터 없음" : "");
-
-        // 항상 Series 생성 (빈 values여도) — LiveCharts2가 이전 렌더링을 갱신하도록
-        WeightSeries = new ISeries[]
-        {
-            new LineSeries<double>
-            {
-                Values = data.Select(x => x.Val).ToArray(),
-                Stroke = new SolidColorPaint(BodyColor, 2),
-                Fill = null,
-                GeometrySize = 8,
-                GeometryStroke = new SolidColorPaint(BodyColor, 2),
-                GeometryFill = new SolidColorPaint(BodyColor),
-                Name = "몸무게",
-                YToolTipLabelFormatter = p =>
-                {
-                    var idx = (int)p.Index;
-                    var label = idx >= 0 && idx < data.Count ? data[idx].Date.ToString("M/d") : "";
-                    return $"{label}  몸무게: {p.Coordinate.PrimaryValue:0.00} kg";
-                }
-            }
-        };
-        WeightXAxes = new Axis[]
-        {
-            new Axis
-            {
-                Labels = data.Count > 0 ? data.Select(x => x.Date.ToString("M/d")).ToArray() : new[] { "" },
-                LabelsPaint = new SolidColorPaint(LabelColor) { SKTypeface = KoreanTypeface },
-                SeparatorsPaint = new SolidColorPaint(GridColor),
-                TextSize = 13
-            }
-        };
-        WeightYAxes = MakeYAxes("kg");
+        var m = System.Text.RegularExpressions.Regex.Match(detail ?? "", pattern);
+        return m.Success && double.TryParse(m.Groups[1].Value, out var v) && v > 0 ? v : null;
     }
 }

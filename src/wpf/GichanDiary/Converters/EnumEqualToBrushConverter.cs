@@ -25,6 +25,7 @@ public class EnumEqualToBrushConverter : IMultiValueConverter
             return buttonCat switch
             {
                 "수유" => new SolidColorBrush(Color.FromRgb(0x1E, 0x80, 0x70)),
+                "이유식" => new SolidColorBrush(Color.FromRgb(0xBC, 0x82, 0xA2)),
                 "배변" => new SolidColorBrush(Color.FromRgb(0xB8, 0x80, 0x20)),
                 "위생관리" => new SolidColorBrush(Color.FromRgb(0x30, 0x58, 0x98)),
                 "신체측정" => new SolidColorBrush(Color.FromRgb(0x70, 0x48, 0x90)),

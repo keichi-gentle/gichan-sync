@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using GichanDiary.Helpers;
 using GichanDiary.Models;
 using GichanDiary.Services;
 
@@ -17,10 +18,15 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _nextFeed1Label = "예상1(3시간)";
     [ObservableProperty] private string _nextFeed2 = "-";
     [ObservableProperty] private string _nextFeed2Label = "예상2(평균 10회)";
-    [ObservableProperty] private string _todayFeedTotal = "0ml";
-    [ObservableProperty] private string _todayFeedCount = "0회";
+    [ObservableProperty] private string _todayFeed = "0ml / 0회";
     [ObservableProperty] private string _avgFeedInterval = "-";
     [ObservableProperty] private string _feedMemo = "";
+    [ObservableProperty] private string _lastSolidTime = "-";
+    [ObservableProperty] private string _lastSolidDetail = "-";
+    [ObservableProperty] private string _solidElapsed = "-";
+    [ObservableProperty] private string _todaySolid = "0g / 0회";
+    [ObservableProperty] private string _solidMemo = "";
+    [ObservableProperty] private string _waitingAllergens = "-";
 
     // ── Bowel card ──────────────────────────────────────
     [ObservableProperty] private string _lastUrineTime = "-";
@@ -31,10 +37,12 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int _todayStoolCount;
 
     // ── Hygiene card ────────────────────────────────────
-    [ObservableProperty] private string _lastWash = "-";
-    [ObservableProperty] private string _lastWashElapsed = "";
+    [ObservableProperty] private string _lastGeneral = "-";
+    [ObservableProperty] private string _lastGeneralElapsed = "";
     [ObservableProperty] private string _lastBath = "-";
     [ObservableProperty] private string _lastBathElapsed = "";
+    [ObservableProperty] private string _lastHairWash = "-";
+    [ObservableProperty] private string _lastHairWashElapsed = "";
     [ObservableProperty] private string _lastNails = "-";
     [ObservableProperty] private string _lastNailsElapsed = "";
 
@@ -44,8 +52,6 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _lastHeightValue = "-";
     [ObservableProperty] private string _lastWeightDate = "";
     [ObservableProperty] private string _lastWeightValue = "-";
-    [ObservableProperty] private string _lastHeadCircDate = "";
-    [ObservableProperty] private string _lastHeadCircValue = "-";
 
     // ── Health card ─────────────────────────────────────
     [ObservableProperty] private string _lastHealthDate = "";
@@ -66,47 +72,41 @@ public partial class DashboardViewModel : ObservableObject
         var now = DateTime.Now;
         var settings = _settingsService.Load();
 
-        // ── Feed ────────────────────────────────────────
-        var lastFeed = events
-            .Where(e => e.IsFeeding && e.FullDateTime.HasValue)
-            .OrderByDescending(e => e.FullDateTime)
-            .FirstOrDefault();
+        // ── Feed / Solid ────────────────────────────────
+        var byTime = events.Where(e => e.FullDateTime.HasValue).OrderByDescending(e => e.FullDateTime).ToList();
 
-        if (lastFeed?.FullDateTime != null)
-        {
-            var ft = lastFeed.FullDateTime.Value;
-            LastFeedTime = ft.ToString("HH:mm");
-            LastFeedDetail = lastFeed.FeedingCount > 1
+        var lastFeed = byTime.FirstOrDefault(e => e.IsFeeding);
+        LastFeedTime = lastFeed?.FullDateTime?.ToString("MM/dd HH:mm") ?? "-";
+        LastFeedDetail = lastFeed == null ? "-"
+            : lastFeed.FeedingCount > 1
                 ? $"{lastFeed.Detail} {lastFeed.Amount}, 분할 {lastFeed.FeedingCount}회"
                 : $"{lastFeed.Detail} {lastFeed.Amount}";
-            var elapsed = now - ft;
-            FeedElapsed = $"{(int)elapsed.TotalHours}시간 {elapsed.Minutes}분 경과";
-            FeedMemo = lastFeed.Note ?? "";
+        FeedElapsed = FormatElapsed(lastFeed?.FullDateTime, now);
+        FeedMemo = lastFeed?.Note ?? "";
+        TodayFeed = $"{_calcService.GetDailyFeedTotal(events, now):0}ml / {_calcService.GetDailyFeedCount(events, now)}회";
 
-            // 예상1: 고정 수유텀 기준
-            var fixedHours = (int)settings.FixedFeedingInterval.TotalHours;
-            var fixedMins = settings.FixedFeedingInterval.Minutes;
-            NextFeed1Label = fixedMins > 0 ? $"예상1({fixedHours}시간{fixedMins}분)" : $"예상1({fixedHours}시간)";
-            var next1 = _calcService.GetNextExpectedFeed_Fixed(lastFeed, settings.FixedFeedingInterval);
-            NextFeed1 = next1.HasValue ? next1.Value.ToString("HH:mm") : "-";
+        var lastSolid = byTime.FirstOrDefault(e => e.IsSolid);
+        LastSolidTime = lastSolid?.FullDateTime?.ToString("MM/dd HH:mm") ?? "-";
+        LastSolidDetail = lastSolid == null ? "-"
+            : lastSolid.SolidCount > 1 ? $"{lastSolid.Amount}, {lastSolid.SolidCount}회" : lastSolid.Amount;
+        SolidElapsed = FormatElapsed(lastSolid?.FullDateTime, now);
+        SolidMemo = lastSolid?.Note ?? "";
+        TodaySolid = $"{_calcService.GetDailySolidTotal(events, now)}g / {_calcService.GetDailySolidCount(events, now)}회";
 
-            // 예상2: 최근 N회 평균 기준
-            NextFeed2Label = $"예상2(평균 {settings.AverageFeedingCount}회)";
-            var next2 = _calcService.GetNextExpectedFeed_Average(events, settings.AverageFeedingCount);
-            NextFeed2 = next2.HasValue ? next2.Value.ToString("HH:mm") : "-";
-        }
-        else
-        {
-            LastFeedTime = "-";
-            LastFeedDetail = "-";
-            FeedElapsed = "-";
-            NextFeed1 = "-";
-            NextFeed2 = "-";
-            FeedMemo = "";
-        }
+        var waiting = AllergySummary.Build(events).Where(a => a.Status == AllergyStatus.확인중).Select(a => a.Name).ToList();
+        WaitingAllergens = waiting.Count > 0 ? string.Join(", ", waiting) : "-";
 
-        TodayFeedTotal = $"{_calcService.GetDailyFeedTotal(events, now):0}ml";
-        TodayFeedCount = $"{_calcService.GetDailyFeedCount(events, now)}회";
+        // ── 다음 식사 (분유와 이유식 통합) ──────────────
+        var fixedHours = (int)settings.FixedFeedingInterval.TotalHours;
+        var fixedMins = settings.FixedFeedingInterval.Minutes;
+        NextFeed1Label = fixedMins > 0 ? $"예상1({fixedHours}시간{fixedMins}분)" : $"예상1({fixedHours}시간)";
+        NextFeed2Label = $"예상2(평균 {settings.AverageFeedingCount}회)";
+
+        // 예상1: 고정 식사텀 기준, 예상2: 최근 N회 평균 기준
+        var lastMeal = _calcService.GetMeals(events).LastOrDefault();
+        NextFeed1 = lastMeal == null ? "-"
+            : _calcService.GetNextExpectedFeed_Fixed(lastMeal.First, settings.FixedFeedingInterval)?.ToString("HH:mm") ?? "-";
+        NextFeed2 = _calcService.GetNextExpectedFeed_Average(events, settings.AverageFeedingCount)?.ToString("HH:mm") ?? "-";
 
         var avgInterval = _calcService.GetAverageFeedingInterval(events, settings.AverageFeedingCount);
         AvgFeedInterval = avgInterval.HasValue
@@ -156,20 +156,10 @@ public partial class DashboardViewModel : ObservableObject
             .OrderByDescending(e => e.FullDateTime)
             .ToList();
 
-        var washEvent = hygieneEvents
-            .FirstOrDefault(e => e.Detail?.Contains("세안") == true || e.Detail?.Contains("샤워") == true);
-        LastWash = washEvent?.FullDateTime?.ToString("MM/dd HH:mm") ?? "-";
-        LastWashElapsed = FormatHygieneElapsed(washEvent?.FullDateTime, now);
-
-        var bathEvent = hygieneEvents
-            .FirstOrDefault(e => e.Detail?.Contains("목욕") == true || e.Detail?.Contains("샤워") == true);
-        LastBath = bathEvent?.FullDateTime?.ToString("MM/dd HH:mm") ?? "-";
-        LastBathElapsed = FormatHygieneElapsed(bathEvent?.FullDateTime, now);
-
-        var nailsEvent = hygieneEvents
-            .FirstOrDefault(e => e.Detail?.Contains("손발톱") == true);
-        LastNails = nailsEvent?.FullDateTime?.ToString("MM/dd HH:mm") ?? "-";
-        LastNailsElapsed = FormatHygieneElapsed(nailsEvent?.FullDateTime, now);
+        AssignHygiene(hygieneEvents, HygieneFormat.General, now, t => LastGeneral = t, e => LastGeneralElapsed = e);
+        AssignHygiene(hygieneEvents, "샤워", now, t => LastBath = t, e => LastBathElapsed = e);
+        AssignHygiene(hygieneEvents, "머리감기", now, t => LastHairWash = t, e => LastHairWashElapsed = e);
+        AssignHygiene(hygieneEvents, "손발톱", now, t => LastNails = t, e => LastNailsElapsed = e);
 
         // ── Body ────────────────────────────────────────
         var bodyEvents = events
@@ -177,13 +167,11 @@ public partial class DashboardViewModel : ObservableObject
             .OrderByDescending(e => e.FullDateTime)
             .ToList();
 
-        // 신체측정 데이터는 Detail 필드에 "키 60.5cm, 몸무게 3.2kg, 머리둘레 35cm" 형태로 저장됨
+        // 신체측정 데이터는 Detail 필드에 "키 60.5cm, 몸무게 3.2kg" 형태로 저장됨
         AssignBody(bodyEvents.FirstOrDefault(e => e.Detail?.Contains("키") == true), @"키\s*([\d.]+cm)",
             d => LastHeightDate = d, v => LastHeightValue = v);
         AssignBody(bodyEvents.FirstOrDefault(e => e.Detail?.Contains("몸무게") == true), @"몸무게\s*([\d.]+kg)",
             d => LastWeightDate = d, v => LastWeightValue = v);
-        AssignBody(bodyEvents.FirstOrDefault(e => e.Detail?.Contains("머리") == true), @"머리둘레\s*([\d.]+cm)",
-            d => LastHeadCircDate = d, v => LastHeadCircValue = v);
 
         // ── Health ──────────────────────────────────────
         var lastHealth = events
@@ -225,6 +213,18 @@ public partial class DashboardViewModel : ObservableObject
         setDate($"{evt.FullDateTime:MM/dd}");
         setValue(match.Groups[1].Value);
     }
+
+    private static void AssignHygiene(List<BabyEvent> hygieneEvents, string group, DateTime now,
+        Action<string> setTime, Action<string> setElapsed)
+    {
+        var evt = hygieneEvents.FirstOrDefault(e => HygieneFormat.Has(e.Detail, group));
+        setTime(evt?.FullDateTime?.ToString("MM/dd HH:mm") ?? "-");
+        setElapsed(FormatHygieneElapsed(evt?.FullDateTime, now));
+    }
+
+    private static string FormatElapsed(DateTime? from, DateTime now)
+        => from == null ? "-" : $"{(int)(now - from.Value).TotalHours}시간 {(now - from.Value).Minutes}분";
+
     private static string FormatHygieneElapsed(DateTime? eventTime, DateTime now)
     {
         if (!eventTime.HasValue) return "";

@@ -3,6 +3,7 @@
 
     <!-- Category Colors (slightly darker for light bg contrast) -->
     <Color x:Key="CatFeedColor">#167060</Color>
+    <Color x:Key="CatSolidColor">#6A3456</Color>
     <Color x:Key="CatBowelColor">#9A6A10</Color>
     <Color x:Key="CatHygieneColor">#285088</Color>
     <Color x:Key="CatBodyColor">#604080</Color>
@@ -28,6 +29,7 @@
 
     <!-- Category Brushes -->
     <SolidColorBrush x:Key="CatFeedBrush" Color="{StaticResource CatFeedColor}"/>
+    <SolidColorBrush x:Key="CatSolidBrush" Color="{StaticResource CatSolidColor}"/>
     <SolidColorBrush x:Key="CatBowelBrush" Color="{StaticResource CatBowelColor}"/>
     <SolidColorBrush x:Key="CatHygieneBrush" Color="{StaticResource CatHygieneColor}"/>
     <SolidColorBrush x:Key="CatBodyBrush" Color="{StaticResource CatBodyColor}"/>
@@ -64,6 +66,7 @@
 
     <!-- 카테고리 선택 배경 tint (Light) -->
     <SolidColorBrush x:Key="CatFeedTintBrush" Color="#A8D0C8"/>
+    <SolidColorBrush x:Key="CatSolidTintBrush" Color="#CDBCC8"/>
     <SolidColorBrush x:Key="CatBowelTintBrush" Color="#D0C8A0"/>
     <SolidColorBrush x:Key="CatHygieneTintBrush" Color="#A8B8D4"/>
     <SolidColorBrush x:Key="CatBodyTintBrush" Color="#C0B0D4"/>

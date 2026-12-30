@@ -113,7 +113,6 @@
 
             <!-- ═══ Today Summary (6카드 1행, 제목:컨텐츠 = 1:2 비율) ═══ -->
             <UniformGrid Columns="6" Margin="0,0,0,12">
-                <!-- 오늘 수유 횟수 -->
                 <Border Background="{DynamicResource BgCardBrush}" CornerRadius="14"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         Padding="8,6" Margin="0,0,3,0">
@@ -122,14 +121,13 @@
                             <RowDefinition Height="1*"/>
                             <RowDefinition Height="2*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="오늘 수유 횟수" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
+                        <TextBlock Text="오늘 수유" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Text="{Binding TodayFeedCount}" FontSize="24" FontWeight="Bold"
+                        <TextBlock Grid.Row="1" Text="{Binding TodayFeed}" FontSize="22" FontWeight="Bold"
                                    Foreground="{DynamicResource CatFeedBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
-                <!-- 오늘 수유량 -->
                 <Border Background="{DynamicResource BgCardBrush}" CornerRadius="14"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         Padding="8,6" Margin="2,0">
@@ -138,10 +136,10 @@
                             <RowDefinition Height="1*"/>
                             <RowDefinition Height="2*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="오늘 수유량" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
+                        <TextBlock Text="오늘 이유식" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Text="{Binding TodayFeedTotal}" FontSize="24" FontWeight="Bold"
-                                   Foreground="{DynamicResource CatFeedBrush}"
+                        <TextBlock Grid.Row="1" Text="{Binding TodaySolid}" FontSize="22" FontWeight="Bold"
+                                   Foreground="{DynamicResource CatSolidBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
@@ -169,7 +167,6 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <!-- 일평균 수유량 -->
                 <Border Background="{DynamicResource BgCardBrush}" CornerRadius="14"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         Padding="8,6" Margin="2,0">
@@ -178,14 +175,15 @@
                             <RowDefinition Height="1*"/>
                             <RowDefinition Height="2*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="일평균 수유량" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
+                        <TextBlock Text="일평균 수유 / 이유식" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Text="{Binding AvgFeedAmount}" FontSize="24" FontWeight="Bold"
-                                   Foreground="{DynamicResource CatFeedBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AvgFeedAmount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
+                            <TextBlock Text=" / " FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextMidBrush}"/>
+                            <TextBlock Text="{Binding AvgSolidAmount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource CatSolidBrush}"/>
+                        </StackPanel>
                     </Grid>
                 </Border>
-                <!-- 평균 수유텀 -->
                 <Border Background="{DynamicResource BgCardBrush}" CornerRadius="14"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         Padding="8,6" Margin="2,0">
@@ -194,10 +192,10 @@
                             <RowDefinition Height="1*"/>
                             <RowDefinition Height="2*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="평균 수유텀" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
+                        <TextBlock Text="평균 식사텀" FontSize="14" Foreground="{DynamicResource TextMidBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Text="{Binding AvgFeedInterval}" FontSize="24" FontWeight="Bold"
-                                   Foreground="{DynamicResource CatFeedBrush}"
+                        <TextBlock Grid.Row="1" Text="{Binding AvgFeedInterval}" FontSize="22" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextLightBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
@@ -232,48 +230,130 @@
                 </Border>
             </UniformGrid>
 
-            <!-- ═══ 1회 수유량 변화 추이 (최상단) ═══ -->
+            <!-- ═══ 알러지 확인 목록 (기간과 상관없이 전체 기록) ═══ -->
+            <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{DynamicResource IconSolid}" Stroke="{DynamicResource CatSolidBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
+                        <TextBlock Text="알러지 확인 목록" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatSolidBrush}"/>
+                        <TextBlock Text="전체 기간 기준" FontSize="16" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Text="{Binding AllergyMessage}" FontSize="16" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource CatSystemBrush}"/>
+                    </StackPanel>
+                    <TextBlock FontSize="19" FontWeight="Bold" Foreground="{DynamicResource CatHealthBrush}" Margin="0,8,0,4">
+                        <Run Text="✕ 불가능"/> <Run Text="{Binding RejectedAllergens.Count, Mode=OneWay}"/>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding RejectedAllergens}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,3">
+                                    <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" MinWidth="140"
+                                               Foreground="{DynamicResource TextLightBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding LastDate, StringFormat=yyyy/MM/dd}" FontSize="17" Margin="0,0,16,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                    <TextBlock Text="{Binding Memo}" FontSize="17" Margin="0,0,16,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock FontSize="19" FontWeight="Bold" Foreground="{DynamicResource CatBowelBrush}" Margin="0,8,0,4">
+                        <Run Text="… 확인 중"/> <Run Text="{Binding WaitingAllergens.Count, Mode=OneWay}"/>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding WaitingAllergens}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,3">
+                                    <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" MinWidth="140"
+                                               Foreground="{DynamicResource TextLightBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding LastDate, StringFormat=yyyy/MM/dd}" FontSize="17" Margin="0,0,16,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                    <Button Style="{DynamicResource SecondaryButton}" Content="✓ 통과" FontSize="17" Height="34" MinHeight="0" MinWidth="0" Padding="14,0" Margin="0,0,6,0"
+                                            BorderBrush="{DynamicResource CatFeedBrush}"
+                                            Command="{Binding DataContext.PassAllergenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"/>
+                                    <Button Style="{DynamicResource SecondaryButton}" Content="✕ 불가" FontSize="17" Height="34" MinHeight="0" MinWidth="0" Padding="14,0" Margin="0,0,6,0"
+                                            BorderBrush="{DynamicResource CatHealthBrush}"
+                                            Command="{Binding DataContext.RejectAllergenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock FontSize="19" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}" Margin="0,8,0,4">
+                        <Run Text="✓ 가능"/> <Run Text="{Binding PassedAllergens.Count, Mode=OneWay}"/>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding PassedAllergens}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,3">
+                                    <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" MinWidth="140"
+                                               Foreground="{DynamicResource TextLightBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Count, StringFormat={}{0}회}" FontSize="17" Margin="0,0,16,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                    <TextBlock Text="{Binding LastDate, StringFormat=yyyy/MM/dd}" FontSize="17" Margin="0,0,16,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMidBrush}"/>
+                                    <TextBlock Text="{Binding PastReactionDate, StringFormat=과거 반응 있음 (yyyy/MM/dd)}" FontSize="17" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource CatHealthBrush}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- ═══ 1회 수유/이유식 변화 추이 ═══ -->
             <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,12">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatFeedBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                        <TextBlock Text="{Binding FeedAmountTitle}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
+                        <TextBlock FontSize="21" FontWeight="Bold" Foreground="{DynamicResource TextMidBrush}">
+                            <Run Text="1회 "/><Run Text="수유" Foreground="{DynamicResource CatFeedBrush}"/><Run Text="/"/><Run Text="이유식" Foreground="{DynamicResource CatSolidBrush}"/><Run Text=" 변화 추이"/><Run Text="{Binding FeedAmountSuffix, Mode=OneWay}"/>
+                        </TextBlock>
                     </StackPanel>
                     <lvc:CartesianChart Series="{Binding FeedAmountSeries}"
                                          XAxes="{Binding FeedAmountXAxes}"
                                          YAxes="{Binding FeedAmountYAxes}"
-                                         Height="250"
+                                         Height="300"
                                          Background="Transparent"
+                                         LegendPosition="Bottom"
+                                         LegendTextPaint="{Binding LegendTextPaint}"
                                          TooltipBackgroundPaint="{Binding TooltipBgPaint}"
                                          TooltipTextPaint="{Binding TooltipTextPaint}"
                                          TooltipPosition="Top"/>
                 </StackPanel>
             </Border>
 
-            <!-- ═══ 일별 수유량 추이 ═══ -->
+            <!-- ═══ 일별 수유/이유식 추이 ═══ -->
             <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,12">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatFeedBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                        <TextBlock Text="{Binding DailyFeedTitle}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
+                        <TextBlock FontSize="21" FontWeight="Bold" Foreground="{DynamicResource TextMidBrush}">
+                            <Run Text="일별 "/><Run Text="수유" Foreground="{DynamicResource CatFeedBrush}"/><Run Text="/"/><Run Text="이유식" Foreground="{DynamicResource CatSolidBrush}"/><Run Text=" 추이"/><Run Text="{Binding DailyFeedSuffix, Mode=OneWay}"/>
+                        </TextBlock>
                     </StackPanel>
                     <lvc:CartesianChart Series="{Binding DailyFeedSeries}"
                                          XAxes="{Binding DailyFeedXAxes}"
                                          YAxes="{Binding DailyFeedYAxes}"
-                                         Height="250"
+                                         Height="300"
                                          Background="Transparent"
+                                         LegendPosition="Bottom"
+                                         LegendTextPaint="{Binding LegendTextPaint}"
                                          TooltipBackgroundPaint="{Binding TooltipBgPaint}"
                                          TooltipTextPaint="{Binding TooltipTextPaint}"
                                          TooltipPosition="Top"/>
                 </StackPanel>
             </Border>
 
-            <!-- ═══ 최근 수유텀 추이 (신규) ═══ -->
+            <!-- ═══ 최근 식사텀 추이 (신규) ═══ -->
             <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,12">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatFeedBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                        <TextBlock Text="{Binding FeedIntervalTrendTitle}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
+                        <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatSystemBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding FeedIntervalTrendTitle}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatSystemBrush}"/>
                     </StackPanel>
                     <lvc:CartesianChart Series="{Binding FeedIntervalTrendSeries}"
                                          XAxes="{Binding FeedIntervalTrendXAxes}"
@@ -286,7 +366,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- ═══ 수유텀 분포 + 일별 배변 횟수 (나란히) ═══ -->
+            <!-- ═══ 식사텀 분포 + 일별 배변 횟수 (나란히) ═══ -->
             <Grid Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -331,48 +411,27 @@
                 </Border>
             </Grid>
 
-            <!-- ═══ 키 변화량 + 몸무게 변화량 (나란히) ═══ -->
-            <Grid Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0" Style="{DynamicResource CardBorder}">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatBodyBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                            <TextBlock Text="{Binding HeightTitle}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatBodyBrush}"/>
-                        </StackPanel>
-                        <lvc:CartesianChart Series="{Binding HeightSeries}"
-                                             XAxes="{Binding HeightXAxes}"
-                                             YAxes="{Binding HeightYAxes}"
-                                             Height="250"
-                                             Background="Transparent"
-                                             TooltipBackgroundPaint="{Binding TooltipBgPaint}"
-                                             TooltipTextPaint="{Binding TooltipTextPaint}"
-                                             TooltipPosition="Top"/>
+            <!-- ═══ 키 / 몸무게 변화량 (왼쪽 cm, 오른쪽 kg) ═══ -->
+            <Border Style="{DynamicResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatBodyBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
+                        <TextBlock FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatBodyBrush}">
+                            <Run Text="키 / 몸무게 변화량"/><Run Text="{Binding BodySuffix, Mode=OneWay}"/>
+                        </TextBlock>
                     </StackPanel>
-                </Border>
-
-                <Border Grid.Column="2" Style="{DynamicResource CardBorder}">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Path Data="{DynamicResource IconReport}" Stroke="{DynamicResource CatBodyBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                            <TextBlock Text="{Binding WeightTitle}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource CatBodyBrush}"/>
-                        </StackPanel>
-                        <lvc:CartesianChart Series="{Binding WeightSeries}"
-                                             XAxes="{Binding WeightXAxes}"
-                                             YAxes="{Binding WeightYAxes}"
-                                             Height="250"
-                                             Background="Transparent"
-                                             TooltipBackgroundPaint="{Binding TooltipBgPaint}"
-                                             TooltipTextPaint="{Binding TooltipTextPaint}"
-                                             TooltipPosition="Top"/>
-                    </StackPanel>
-                </Border>
-            </Grid>
+                    <lvc:CartesianChart Series="{Binding BodySeries}"
+                                         XAxes="{Binding BodyXAxes}"
+                                         YAxes="{Binding BodyYAxes}"
+                                         Height="300"
+                                         Background="Transparent"
+                                         LegendPosition="Bottom"
+                                         LegendTextPaint="{Binding LegendTextPaint}"
+                                         TooltipBackgroundPaint="{Binding TooltipBgPaint}"
+                                         TooltipTextPaint="{Binding TooltipTextPaint}"
+                                         TooltipPosition="Top"/>
+                </StackPanel>
+            </Border>
 
             <!-- ═══ 카테고리별 이벤트 비율 + 일별 카테고리별 이벤트 (나란히) ═══ -->
             <Grid Margin="0,0,0,12">

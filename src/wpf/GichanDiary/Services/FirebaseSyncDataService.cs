@@ -134,7 +134,10 @@ public class FirebaseSyncDataService : IDataService
             _isOnline = false;
         }
 
-        await _excelService.UpdateEventAsync(ExcelPath, updated);
+        // 행 번호는 다른 기록을 추가/삭제하면 밀리므로 쓰지 않고, 수정 전 값으로 행을 찾는다
+        var original = _cachedEvents.Find(e => e.Id == updated.Id);
+        if (original != null) updated.ExcelRowIndex = 0;
+        await _excelService.UpdateEventAsync(ExcelPath, updated, original);
         var idx = _cachedEvents.FindIndex(e => e.Id == updated.Id);
         if (idx >= 0) _cachedEvents[idx] = updated;
         NotifyUI();
@@ -159,6 +162,7 @@ public class FirebaseSyncDataService : IDataService
             _isOnline = false;
         }
 
+        if (_cachedEvents.Exists(e => e.Id == target.Id)) target.ExcelRowIndex = 0; // 위와 같은 이유
         await _excelService.DeleteEventAsync(ExcelPath, target);
         _cachedEvents.RemoveAll(e => e.Id == target.Id);
         NotifyUI();

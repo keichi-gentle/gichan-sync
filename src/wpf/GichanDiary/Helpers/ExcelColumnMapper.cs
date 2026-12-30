@@ -7,6 +7,7 @@ public static class ExcelColumnMapper
     private static readonly Dictionary<string, EventCategory> ExcelToEnum = new()
     {
         ["수유"] = EventCategory.수유,
+        ["이유식"] = EventCategory.이유식,
         ["배변"] = EventCategory.배변,
         ["위생"] = EventCategory.위생관리,
         ["위생관리"] = EventCategory.위생관리,  // 하위 호환 (기존 파일)
@@ -20,6 +21,7 @@ public static class ExcelColumnMapper
     private static readonly Dictionary<EventCategory, string> EnumToExcel = new()
     {
         [EventCategory.수유] = "수유",
+        [EventCategory.이유식] = "이유식",
         [EventCategory.배변] = "배변",
         [EventCategory.위생관리] = "위생",
         [EventCategory.신체측정] = "신체",

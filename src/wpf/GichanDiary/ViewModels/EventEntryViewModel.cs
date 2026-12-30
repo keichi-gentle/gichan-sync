@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GichanDiary.Helpers;
 using GichanDiary.Models;
 using GichanDiary.Services;
 
@@ -44,6 +45,16 @@ public partial class EventEntryViewModel : ObservableObject
     public List<int> FormulaAmountOptions { get; } = Enumerable.Range(2, 39).Select(i => i * 5).ToList(); // 10,15,20...200
     public List<int> BreastfeedAmountOptions { get; } = Enumerable.Range(2, 5).Select(i => i * 5).ToList(); // 10,15,20,25,30
 
+    // ── Solid food ────────────────────────────────────────
+
+    [ObservableProperty] private int _solidAmount;
+    [ObservableProperty] private int _solidCount = 1;
+    public ObservableCollection<int> SolidAmountOptions { get; } = new(Enumerable.Range(1, 100).Select(i => i * 5)); // 5,10...500
+    public ObservableCollection<AllergenRow> AllergenRows { get; } = new();
+    /// <summary>전에 쓴 음식명 (많이 쓴 순). 표기가 갈리지 않게 눌러서 추가한다.</summary>
+    public ObservableCollection<AllergyEntry> AllergenSuggestions { get; } = new();
+    private readonly List<AllergyEntry> _knownAllergens;
+
     // ── Bowel ─────────────────────────────────────────────
 
     [ObservableProperty] private bool _hasUrine;
@@ -52,25 +63,23 @@ public partial class EventEntryViewModel : ObservableObject
 
     // ── Hygiene ───────────────────────────────────────────
 
+    [ObservableProperty] private bool _hygieneGeneral;      // 일반 (세안, 코청소 등 통합)
     [ObservableProperty] private bool _hygieneShower;       // 샤워
     [ObservableProperty] private bool _hygieneHairWash;     // 머리감기
-    [ObservableProperty] private bool _hygieneFaceWash;     // 세안
-    [ObservableProperty] private bool _hygieneNails;        // 손발톱정리
-    [ObservableProperty] private bool _hygieneNose;         // 코청소
-    [ObservableProperty] private bool _hygieneEyeCrust;     // 눈꼽청소
-    [ObservableProperty] private bool _hygieneMouth;        // 입안청소
-    [ObservableProperty] private bool _hygieneNavel;        // 배꼽청소
-    [ObservableProperty] private bool _hygieneOther;        // 기타
+    [ObservableProperty] private bool _hygieneNails;        // 손발톱
 
     // ── Body ──────────────────────────────────────────────
 
     [ObservableProperty] private string _heightCm = "";
     [ObservableProperty] private string _weightKg = "";
-    [ObservableProperty] private string _headCircCm = "";
 
     // ── Health ────────────────────────────────────────────
 
     [ObservableProperty] private string _healthType = "";
+
+    // ── Etc ───────────────────────────────────────────────
+
+    [ObservableProperty] private string _etcDetail = "";
 
     // ── Common ────────────────────────────────────────────
 
@@ -102,12 +111,15 @@ public partial class EventEntryViewModel : ObservableObject
     public EventEntryViewModel(
         IDataService dataService,
         ICalculationService calcService,
-        ISettingsService settingsService)
+        ISettingsService settingsService,
+        IEnumerable<BabyEvent>? events = null)
     {
         _dataService = dataService;
         _calcService = calcService;
         _settingsService = settingsService;
         _settings = settingsService.Load();
+        _knownAllergens = AllergySummary.Build(events ?? Enumerable.Empty<BabyEvent>())
+            .OrderByDescending(a => a.Count).ToList();
 
         // Load formula products
         foreach (var product in _settings.FormulaProducts)
@@ -121,6 +133,8 @@ public partial class EventEntryViewModel : ObservableObject
         // Default amounts from settings
         _formulaAmount = _settings.DefaultFormulaAmount;
         _breastfeedAmount = _settings.DefaultBreastfeedAmount;
+        _solidAmount = _settings.DefaultSolidAmount;
+        RefreshAllergenSuggestions();
         _isFormulaEnabled = true;
         _isBreastfeedEnabled = false;
 
@@ -152,29 +166,31 @@ public partial class EventEntryViewModel : ObservableObject
         if (_settings.FormulaProducts.Count > 0)
             SelectedFormulaProduct = _settings.DefaultFormulaProduct ?? _settings.FormulaProducts[0];
 
+        // Solid food (수정 중이면 원래 기록의 알러지를 유지한다)
+        SolidAmount = _settings.DefaultSolidAmount;
+        SolidCount = 1;
+        LoadAllergens(EditingEvent?.Allergens);
+
         // Bowel
         HasUrine = false;
         HasStool = false;
         ImmediateNotice = false;
 
         // Hygiene
+        HygieneGeneral = false;
         HygieneShower = false;
         HygieneHairWash = false;
-        HygieneFaceWash = false;
         HygieneNails = false;
-        HygieneNose = false;
-        HygieneEyeCrust = false;
-        HygieneMouth = false;
-        HygieneNavel = false;
-        HygieneOther = false;
 
         // Body
         HeightCm = "";
         WeightKg = "";
-        HeadCircCm = "";
 
         // Health
         HealthType = "";
+
+        // Etc
+        EtcDetail = "";
 
         // Common
         Memo = "";
@@ -227,6 +243,58 @@ public partial class EventEntryViewModel : ObservableObject
     private void DecrementFeedingCount()
     {
         if (FeedingCount > 1) FeedingCount--;
+    }
+
+    [RelayCommand]
+    private void IncrementSolidAmount() => SolidAmount = Math.Min(500, (SolidAmount / 5 + 1) * 5);
+
+    [RelayCommand]
+    private void DecrementSolidAmount() => SolidAmount = Math.Max(5, (SolidAmount - 1) / 5 * 5);
+
+    [RelayCommand]
+    private void IncrementSolidCount()
+    {
+        if (SolidCount < 5) SolidCount++;
+    }
+
+    [RelayCommand]
+    private void DecrementSolidCount()
+    {
+        if (SolidCount > 1) SolidCount--;
+    }
+
+    // ══ Allergen rows ══════════════════════════════════════
+
+    [RelayCommand]
+    private void AddAllergen() => AllergenRows.Add(new AllergenRow());
+
+    [RelayCommand]
+    private void AddKnownAllergen(AllergyEntry entry)
+    {
+        AllergenRows.Add(new AllergenRow { Name = entry.Name, Status = entry.Status });
+        RefreshAllergenSuggestions();
+    }
+
+    [RelayCommand]
+    private void RemoveAllergen(AllergenRow row)
+    {
+        AllergenRows.Remove(row);
+        RefreshAllergenSuggestions();
+    }
+
+    private void LoadAllergens(IEnumerable<Allergen>? items)
+    {
+        AllergenRows.Clear();
+        foreach (var a in items ?? Enumerable.Empty<Allergen>())
+            AllergenRows.Add(new AllergenRow { Name = a.Name, Status = a.Status });
+        RefreshAllergenSuggestions();
+    }
+
+    private void RefreshAllergenSuggestions()
+    {
+        AllergenSuggestions.Clear();
+        foreach (var a in _knownAllergens.Where(k => AllergenRows.All(r => r.Name != k.Name)).Take(20))
+            AllergenSuggestions.Add(a);
     }
 
     [RelayCommand]
@@ -284,6 +352,16 @@ public partial class EventEntryViewModel : ObservableObject
                 FeedingCount = evt.FeedingCount ?? 1;
                 break;
 
+            case EventCategory.이유식:
+                // 5g 단위가 아닌 과거 기록(예: 8g)도 목록에 보이게 한다
+                var solid = evt.SolidAmount ?? _settings.DefaultSolidAmount;
+                if (!SolidAmountOptions.Contains(solid))
+                    SolidAmountOptions.Insert(SolidAmountOptions.Count(o => o < solid), solid);
+                SolidAmount = solid;
+                SolidCount = evt.SolidCount ?? 1;
+                LoadAllergens(evt.Allergens);
+                break;
+
             case EventCategory.배변:
                 HasUrine = evt.HasUrine == true;
                 HasStool = evt.HasStool == true;
@@ -292,29 +370,26 @@ public partial class EventEntryViewModel : ObservableObject
 
             case EventCategory.위생관리:
                 var detail = evt.Detail ?? "";
-                HygieneShower = detail.Contains("샤워");
-                HygieneHairWash = detail.Contains("머리감기");
-                HygieneFaceWash = detail.Contains("세안");
-                HygieneNails = detail.Contains("손발톱정리");
-                HygieneNose = detail.Contains("코청소");
-                HygieneEyeCrust = detail.Contains("눈꼽청소");
-                HygieneMouth = detail.Contains("입안청소");
-                HygieneNavel = detail.Contains("배꼽청소");
-                HygieneOther = detail.Contains("기타");
+                HygieneGeneral = HygieneFormat.Has(detail, HygieneFormat.General);
+                HygieneShower = HygieneFormat.Has(detail, "샤워");
+                HygieneHairWash = HygieneFormat.Has(detail, "머리감기");
+                HygieneNails = HygieneFormat.Has(detail, "손발톱");
                 break;
 
             case EventCategory.신체측정:
                 var bodyDetail = evt.Detail ?? "";
                 var heightMatch = System.Text.RegularExpressions.Regex.Match(bodyDetail, @"키\s*([\d.]+)cm");
                 var weightMatch = System.Text.RegularExpressions.Regex.Match(bodyDetail, @"몸무게\s*([\d.]+)kg");
-                var headMatch = System.Text.RegularExpressions.Regex.Match(bodyDetail, @"머리둘레\s*([\d.]+)cm");
                 HeightCm = heightMatch.Success ? heightMatch.Groups[1].Value : "";
                 WeightKg = weightMatch.Success ? weightMatch.Groups[1].Value : "";
-                HeadCircCm = headMatch.Success ? headMatch.Groups[1].Value : "";
                 break;
 
             case EventCategory.건강관리:
                 HealthType = evt.Detail ?? "";
+                break;
+
+            case EventCategory.기타:
+                EtcDetail = evt.Detail ?? "";
                 break;
         }
 
@@ -413,8 +488,24 @@ public partial class EventEntryViewModel : ObservableObject
         if (_settings.BabyBirthDate.HasValue)
             evt.DayNumber = _calcService.CalculateDayNumber(SelectedDate, _settings.BabyBirthDate.Value);
 
+        // 이유식이 아닌 기록에 붙어 있는 알러지는 화면에 보이지 않으므로 수정해도 지우지 않는다
+        if (EditingEvent is { IsSolid: false } original)
+            evt.Allergens = original.Allergens;
+
         switch (SelectedCategory)
         {
+            case EventCategory.이유식:
+                evt.SolidAmount = SolidAmount;
+                evt.SolidCount = SolidCount;
+                evt.Allergens = AllergenRows
+                    .Select(r => new Allergen(AllergenFormat.CleanName(r.Name), r.Status))
+                    .Where(a => a.Name.Length > 0)
+                    .DistinctBy(a => a.Name)
+                    .ToList();
+                evt.Detail = "이유식";
+                evt.Amount = $"{SolidAmount}g";
+                break;
+
             case EventCategory.수유:
                 var formulaAmt = IsFormulaEnabled ? FormulaAmount : 0;
                 var breastAmt = IsBreastfeedEnabled ? BreastfeedAmount : 0;
@@ -445,8 +536,7 @@ public partial class EventEntryViewModel : ObservableObject
                 break;
 
             case EventCategory.위생관리:
-                var hygieneItems = GetSelectedHygieneTypes();
-                evt.Detail = string.Join(", ", hygieneItems.Select(h => h.ToString()));
+                evt.Detail = BuildHygieneDetail();
                 evt.Amount = "-";
                 break;
 
@@ -454,7 +544,6 @@ public partial class EventEntryViewModel : ObservableObject
                 var bodyParts = new List<string>();
                 if (decimal.TryParse(HeightCm, out var h)) bodyParts.Add($"키 {h}cm");
                 if (decimal.TryParse(WeightKg, out var w)) bodyParts.Add($"몸무게 {w}kg");
-                if (decimal.TryParse(HeadCircCm, out var hc)) bodyParts.Add($"머리둘레 {hc}cm");
                 evt.Detail = string.Join(", ", bodyParts);
                 evt.Amount = "-";
                 break;
@@ -465,7 +554,7 @@ public partial class EventEntryViewModel : ObservableObject
                 break;
 
             case EventCategory.기타:
-                evt.Detail = "기타";
+                evt.Detail = string.IsNullOrWhiteSpace(EtcDetail) ? "기타" : EtcDetail.Trim();
                 evt.Amount = "-";
                 break;
         }
@@ -473,19 +562,26 @@ public partial class EventEntryViewModel : ObservableObject
         return evt;
     }
 
-    private List<HygieneType> GetSelectedHygieneTypes()
+    /// <summary>
+    /// 선택한 위생 항목의 저장 문자열. 과거 기록을 수정할 때는 같은 묶음의 원문(세안, 코청소 등)을 그대로 쓴다.
+    /// </summary>
+    private string BuildHygieneDetail()
     {
-        var list = new List<HygieneType>();
-        if (HygieneShower) list.Add(HygieneType.샤워);
-        if (HygieneHairWash) list.Add(HygieneType.머리감기);
-        if (HygieneFaceWash) list.Add(HygieneType.세안);
-        if (HygieneNails) list.Add(HygieneType.손발톱정리);
-        if (HygieneNose) list.Add(HygieneType.코청소);
-        if (HygieneEyeCrust) list.Add(HygieneType.눈꼽청소);
-        if (HygieneMouth) list.Add(HygieneType.입안청소);
-        if (HygieneNavel) list.Add(HygieneType.배꼽청소);
-        if (HygieneOther) list.Add(HygieneType.기타);
-        return list;
+        var original = EditingEvent?.Category == EventCategory.위생관리
+            ? HygieneFormat.Split(EditingEvent.Detail) : new List<string>();
+        var result = new List<string>();
+        void Add(bool selected, string group, HygieneType type)
+        {
+            if (!selected) return;
+            var kept = original.Where(i => HygieneFormat.Group(i) == group).ToList();
+            if (kept.Count > 0) result.AddRange(kept);
+            else result.Add(type.ToString());
+        }
+        Add(HygieneGeneral, HygieneFormat.General, HygieneType.일반);
+        Add(HygieneShower, "샤워", HygieneType.샤워);
+        Add(HygieneHairWash, "머리감기", HygieneType.머리감기);
+        Add(HygieneNails, "손발톱", HygieneType.손발톱정리);
+        return string.Join(", ", result);
     }
 
     private void ResetForm()

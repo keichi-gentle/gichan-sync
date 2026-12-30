@@ -22,48 +22,48 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- ═══ Feed Card (수유) ═══ -->
+            <!-- ═══ Feed / Solid Card (수유 / 이유식) ═══ -->
             <Border Grid.Row="0" Grid.Column="0" Style="{DynamicResource CardBorder}">
                 <StackPanel>
-                    <!-- Card title: 20px=15pt bold with icon -->
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                         <Path Data="{DynamicResource IconFeed}" Stroke="{DynamicResource CatFeedBrush}" StrokeThickness="1.5" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                        <TextBlock Text="수유 정보" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource CatFeedBrush}"/>
+                        <TextBlock FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextMidBrush}">
+                            <Run Text="수유" Foreground="{DynamicResource CatFeedBrush}"/> / <Run Text="이유식" Foreground="{DynamicResource CatSolidBrush}"/>
+                        </TextBlock>
                     </StackPanel>
 
-                    <!-- Mini stats row: bg-dark, 28px=21pt number, 18px=14pt label -->
                     <UniformGrid Columns="3" Margin="0,0,0,12">
                         <Border Background="{DynamicResource BgDarkBrush}" CornerRadius="10" Padding="10,8" Margin="0,0,4,0">
                             <StackPanel HorizontalAlignment="Center">
                                 <TextBlock Text="오늘 수유" FontSize="19" Foreground="{DynamicResource TextMidBrush}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{Binding TodayFeedCount}" FontSize="26" FontWeight="Bold"
+                                <TextBlock Text="{Binding TodayFeed}" FontSize="24" FontWeight="Bold"
                                            Foreground="{DynamicResource CatFeedBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource BgDarkBrush}" CornerRadius="10" Padding="10,8" Margin="2,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="오늘 수유량" FontSize="19" Foreground="{DynamicResource TextMidBrush}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{Binding TodayFeedTotal}" FontSize="26" FontWeight="Bold"
-                                           Foreground="{DynamicResource CatFeedBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="오늘 이유식" FontSize="19" Foreground="{DynamicResource TextMidBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding TodaySolid}" FontSize="24" FontWeight="Bold"
+                                           Foreground="{DynamicResource CatSolidBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource BgDarkBrush}" CornerRadius="10" Padding="10,8" Margin="4,0,0,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="평균 수유텀" FontSize="19" Foreground="{DynamicResource TextMidBrush}" HorizontalAlignment="Center"/>
-                                <TextBlock Text="{Binding AvgFeedInterval}" FontSize="26" FontWeight="Bold"
-                                           Foreground="{DynamicResource CatFeedBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="평균 식사텀" FontSize="19" Foreground="{DynamicResource TextMidBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding AvgFeedInterval}" FontSize="24" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextLightBrush}" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                     </UniformGrid>
 
-                    <!-- Detail rows: label 160px 통일 -->
+                    <!-- 수유 -->
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="160"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="최근 수유" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" FontSize="19" FontWeight="SemiBold">
+                        <TextBlock Grid.Column="1" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap">
                             <Run Text="{Binding LastFeedTime, Mode=OneWay}"/> <Run Text="{Binding LastFeedDetail, Mode=OneWay}"/>
                         </TextBlock>
                     </Grid>
@@ -72,8 +72,8 @@
                             <ColumnDefinition Width="160"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="경과 시간" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding FeedElapsed}" FontSize="19" FontWeight="SemiBold"
+                        <TextBlock Text="수유 경과" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding FeedElapsed}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
                                    Foreground="{DynamicResource CatFeedBrush}"/>
                     </Grid>
                     <Grid Margin="0,3">
@@ -81,9 +81,61 @@
                             <ColumnDefinition Width="160"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
+                        <TextBlock Text="수유 메모" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding FeedMemo}" FontSize="19" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextMidBrush}"/>
+                    </Grid>
+
+                    <!-- 이유식 -->
+                    <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,8"/>
+                    <Grid Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="최근 이유식" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap">
+                            <Run Text="{Binding LastSolidTime, Mode=OneWay}"/> <Run Text="{Binding LastSolidDetail, Mode=OneWay}"/>
+                        </TextBlock>
+                    </Grid>
+                    <Grid Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="이유식 경과" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding SolidElapsed}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource CatSolidBrush}"/>
+                    </Grid>
+                    <Grid Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="이유식 메모" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding SolidMemo}" FontSize="19" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextMidBrush}"/>
+                    </Grid>
+                    <Grid Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="알러지 확인 중" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding WaitingAllergens}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource CatSolidBrush}"/>
+                    </Grid>
+
+                    <!-- 다음 식사 (통합) -->
+                    <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,8"/>
+                    <Grid Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding NextFeed1Label}" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding NextFeed1}" FontSize="19" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource CatFeedBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding NextFeed1}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextLightBrush}"/>
                     </Grid>
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions>
@@ -91,17 +143,8 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding NextFeed2Label}" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding NextFeed2}" FontSize="19" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource CatFeedBrush}"/>
-                    </Grid>
-                    <Grid Margin="0,3">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="메모" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding FeedMemo}" FontSize="19" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding NextFeed2}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextLightBrush}"/>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -184,23 +227,23 @@
                     </StackPanel>
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="100"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="세안" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding LastWash}" FontSize="19" FontWeight="SemiBold"
+                        <TextBlock Text="일반" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding LastGeneral}" FontSize="19" FontWeight="SemiBold"
                                    Foreground="{DynamicResource CatHygieneBrush}"/>
-                        <TextBlock Grid.Column="2" Text="{Binding LastWashElapsed}" FontSize="17" Margin="20,0,0,0"
+                        <TextBlock Grid.Column="2" Text="{Binding LastGeneralElapsed}" FontSize="17" Margin="20,0,0,0"
                                    Foreground="{DynamicResource TextMidBrush}" VerticalAlignment="Center"/>
                     </Grid>
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="100"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="목욕" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Text="샤워" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
                         <TextBlock Grid.Column="1" Text="{Binding LastBath}" FontSize="19" FontWeight="SemiBold"
                                    Foreground="{DynamicResource CatHygieneBrush}"/>
                         <TextBlock Grid.Column="2" Text="{Binding LastBathElapsed}" FontSize="17" Margin="20,0,0,0"
@@ -208,7 +251,19 @@
                     </Grid>
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="100"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="머리감기" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding LastHairWash}" FontSize="19" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource CatHygieneBrush}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding LastHairWashElapsed}" FontSize="17" Margin="20,0,0,0"
+                                   Foreground="{DynamicResource TextMidBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="0,3">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="100"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
@@ -250,18 +305,6 @@
                         <TextBlock Grid.Column="1" Text="{Binding LastWeightDate}" FontSize="19" FontWeight="SemiBold"
                                    Foreground="{DynamicResource CatBodyBrush}"/>
                         <TextBlock Grid.Column="2" Text="{Binding LastWeightValue}" FontSize="17" Margin="20,0,0,0"
-                                   Foreground="{DynamicResource TextMidBrush}" VerticalAlignment="Center"/>
-                    </Grid>
-                    <Grid Margin="0,3">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="머리둘레" FontSize="19" Foreground="{DynamicResource TextMidBrush}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding LastHeadCircDate}" FontSize="19" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource CatBodyBrush}"/>
-                        <TextBlock Grid.Column="2" Text="{Binding LastHeadCircValue}" FontSize="17" Margin="20,0,0,0"
                                    Foreground="{DynamicResource TextMidBrush}" VerticalAlignment="Center"/>
                     </Grid>
                 </StackPanel>

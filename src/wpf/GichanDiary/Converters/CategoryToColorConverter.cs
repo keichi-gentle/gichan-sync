@@ -16,6 +16,7 @@ public class CategoryToColorConverter : IValueConverter
         return category switch
         {
             EventCategory.수유 => FindBrush("CatFeedBrush"),
+            EventCategory.이유식 => FindBrush("CatSolidBrush"),
             EventCategory.배변 => FindBrush("CatBowelBrush"),
             EventCategory.위생관리 => FindBrush("CatHygieneBrush"),
             EventCategory.신체측정 => FindBrush("CatBodyBrush"),

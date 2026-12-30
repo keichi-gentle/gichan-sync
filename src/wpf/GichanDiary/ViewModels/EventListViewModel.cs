@@ -23,6 +23,7 @@ public partial class EventListViewModel : ObservableObject
     [ObservableProperty] private DateTime _filterStartDate = DateTime.Today.AddDays(-7);
     [ObservableProperty] private DateTime _filterEndDate = DateTime.Today;
     [ObservableProperty] private bool _filterFeed = true;
+    [ObservableProperty] private bool _filterSolid = true;
     [ObservableProperty] private bool _filterBowel = true;
     [ObservableProperty] private bool _filterHygiene = true;
     [ObservableProperty] private bool _filterBody = true;
@@ -51,6 +52,7 @@ public partial class EventListViewModel : ObservableObject
     partial void OnFilterStartDateChanged(DateTime value) => ApplyFilter();
     partial void OnFilterEndDateChanged(DateTime value) => ApplyFilter();
     partial void OnFilterFeedChanged(bool value) => ApplyFilter();
+    partial void OnFilterSolidChanged(bool value) => ApplyFilter();
     partial void OnFilterBowelChanged(bool value) => ApplyFilter();
     partial void OnFilterHygieneChanged(bool value) => ApplyFilter();
     partial void OnFilterBodyChanged(bool value) => ApplyFilter();
@@ -90,6 +92,7 @@ public partial class EventListViewModel : ObservableObject
     {
         var categories = new List<EventCategory>();
         if (FilterFeed) categories.Add(EventCategory.수유);
+        if (FilterSolid) categories.Add(EventCategory.이유식);
         if (FilterBowel) categories.Add(EventCategory.배변);
         if (FilterHygiene) categories.Add(EventCategory.위생관리);
         if (FilterBody) categories.Add(EventCategory.신체측정);
@@ -105,6 +108,7 @@ public partial class EventListViewModel : ObservableObject
             var kw = SearchKeyword.Trim();
             filtered = filtered.Where(e =>
                 (e.Detail?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true) ||
+                e.DisplayDetail.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
                 (e.Note?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true) ||
                 (e.Amount?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true));
         }

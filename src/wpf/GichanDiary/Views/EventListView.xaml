@@ -31,6 +31,8 @@
                            VerticalAlignment="Center" Margin="10,0,8,0"/>
                 <CheckBox Content="수유" IsChecked="{Binding FilterFeed}" FontSize="19"
                           Foreground="{DynamicResource CatFeedBrush}" Margin="0,0,18,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <CheckBox Content="이유식" IsChecked="{Binding FilterSolid}" FontSize="19"
+                          Foreground="{DynamicResource CatSolidBrush}" Margin="0,0,18,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <CheckBox Content="배변" IsChecked="{Binding FilterBowel}" FontSize="19"
                           Foreground="{DynamicResource CatBowelBrush}" Margin="0,0,18,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <CheckBox Content="위생" IsChecked="{Binding FilterHygiene}" FontSize="19"
@@ -130,7 +132,7 @@
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="세부내용" Binding="{Binding Detail}" Width="*">
+                    <DataGridTextColumn Header="세부내용" Binding="{Binding DisplayDetail}" Width="*">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{Binding Converter={StaticResource DetailColor}}"/>
@@ -141,7 +143,7 @@
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="양" Binding="{Binding Amount}" MinWidth="80" Width="SizeToCells"/>
-                    <DataGridTextColumn Header="수유텀" Binding="{Binding FeedingInterval, Converter={StaticResource TimeSpanToString}}" MinWidth="120" Width="SizeToCells"/>
+                    <DataGridTextColumn Header="식사텀" Binding="{Binding FeedingInterval, Converter={StaticResource TimeSpanToString}}" MinWidth="120" Width="SizeToCells"/>
                     <DataGridTextColumn Header="비고" Binding="{Binding Note}" Width="*"/>
                 </DataGrid.Columns>
             </DataGrid>

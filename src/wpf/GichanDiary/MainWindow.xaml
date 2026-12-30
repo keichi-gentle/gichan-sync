@@ -87,9 +87,11 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="360"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="1.35*"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="1.5*"/>
+                    <ColumnDefinition Width="1.65*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -171,26 +173,31 @@
                 <!-- Divider 1 -->
                 <Rectangle Grid.Column="1" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
 
-                <!-- 최근 수유 -->
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0">
-                    <TextBlock Text="최근 수유" FontSize="21" FontWeight="Bold"
-                               Foreground="{DynamicResource TextLightBrush}" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding LastFeedInfo}" FontSize="23" FontWeight="Bold"
-                               Foreground="{DynamicResource CatFeedBrush}"/>
+                <!-- 최근 식사: 제목 옆에 분유/이유 표기 -->
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0"
+                            ToolTip="분유와 이유식을 이어서 먹으면 한 끼로 봅니다. 식사텀은 끼니 시작 시각 사이의 평균입니다.">
+                    <TextBlock FontSize="21" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLightBrush}" Margin="0,0,0,4">
+                        <Run Text="최근 식사 "/><Run Foreground="{DynamicResource CatFeedBrush}" Text="{Binding LastMealFeedLabel, Mode=OneWay}"/><Run Text="{Binding LastMealPlus, Mode=OneWay}"/><Run Foreground="{DynamicResource CatSolidBrush}" Text="{Binding LastMealSolidLabel, Mode=OneWay}"/>
+                    </TextBlock>
+                    <TextBlock Text="{Binding LastMealTime}" FontSize="23" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLightBrush}"/>
                     <TextBlock Text="{Binding FeedElapsed}" FontSize="21"
-                               Foreground="{DynamicResource CatFeedBrush}" Margin="0,2,0,0"/>
+                               Foreground="{DynamicResource TextLightBrush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding AvgFeedInterval}" FontSize="18"
+                               Foreground="{DynamicResource TextMidBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
 
                 <!-- Divider 2 -->
                 <Rectangle Grid.Column="3" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
 
-                <!-- 다음 수유 -->
+                <!-- 다음 식사 (분유/이유식 통합 계산) -->
                 <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="12,0">
-                    <TextBlock Text="다음 수유" FontSize="21" FontWeight="Bold"
+                    <TextBlock Text="다음 식사" FontSize="21" FontWeight="Bold"
                                Foreground="{DynamicResource TextLightBrush}" Margin="0,0,0,4"/>
                     <TextBlock Text="{Binding NextFeedTime}" FontSize="23" FontWeight="Bold"
                                Foreground="{DynamicResource CatFeedBrush}"/>
-                    <TextBlock Text="{Binding NextFeedRemain}" FontSize="25" FontWeight="Bold"
+                    <TextBlock Text="{Binding NextFeedRemain}" FontSize="23" FontWeight="Bold"
                                Margin="0,2,0,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -228,23 +235,38 @@
                 <!-- Divider 3 -->
                 <Rectangle Grid.Column="5" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
 
-                <!-- 오늘 수유 -->
+                <!-- 분유 -->
                 <StackPanel Grid.Column="6" VerticalAlignment="Center" Margin="12,0">
-                    <TextBlock Text="오늘 수유" FontSize="21" FontWeight="Bold"
-                               Foreground="{DynamicResource TextLightBrush}" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding TodayFeedSummary}" FontSize="23" FontWeight="Bold"
-                               Foreground="{DynamicResource CatFeedBrush}"/>
-                    <TextBlock Text="{Binding AvgFeedInterval}" FontSize="21"
+                    <TextBlock Text="분유" FontSize="21" FontWeight="Bold"
+                               Foreground="{DynamicResource CatFeedBrush}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding LastMilkTime}" FontSize="23" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLightBrush}"/>
+                    <TextBlock Text="{Binding MilkElapsed}" FontSize="21"
                                Foreground="{DynamicResource CatFeedBrush}" Margin="0,2,0,0"/>
-                    <TextBlock Text="{Binding H24AvgFeedInterval}" FontSize="21"
-                               Foreground="{DynamicResource CatFeedBrush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding TodayFeedSummary}" FontSize="21" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLightBrush}" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <!-- Divider 4 -->
                 <Rectangle Grid.Column="7" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
 
-                <!-- 소변 -->
+                <!-- 이유식 -->
                 <StackPanel Grid.Column="8" VerticalAlignment="Center" Margin="12,0">
+                    <TextBlock Text="이유식" FontSize="21" FontWeight="Bold"
+                               Foreground="{DynamicResource CatSolidBrush}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding LastSolidTime}" FontSize="23" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLightBrush}"/>
+                    <TextBlock Text="{Binding SolidElapsed}" FontSize="21"
+                               Foreground="{DynamicResource CatSolidBrush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding TodaySolidSummary}" FontSize="21" FontWeight="Bold"
+                               Foreground="{DynamicResource TextLightBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <!-- Divider 5 -->
+                <Rectangle Grid.Column="9" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
+
+                <!-- 소변 -->
+                <StackPanel Grid.Column="10" VerticalAlignment="Center" Margin="12,0">
                     <TextBlock Text="소변" FontSize="21" FontWeight="Bold"
                                Foreground="{DynamicResource CatUrineBrush}" Margin="0,0,0,4"/>
                     <TextBlock Text="{Binding LastUrineTime}" FontSize="23" FontWeight="Bold"
@@ -255,11 +277,11 @@
                                Foreground="{DynamicResource TextLightBrush}" Margin="0,2,0,0"/>
                 </StackPanel>
 
-                <!-- Divider 5 -->
-                <Rectangle Grid.Column="9" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
+                <!-- Divider 6 -->
+                <Rectangle Grid.Column="11" Width="2" Fill="{DynamicResource BorderBrush}" Margin="8,4" VerticalAlignment="Stretch"/>
 
                 <!-- 대변 -->
-                <StackPanel Grid.Column="10" VerticalAlignment="Center" Margin="12,0">
+                <StackPanel Grid.Column="12" VerticalAlignment="Center" Margin="12,0">
                     <TextBlock Text="대변" FontSize="21" FontWeight="Bold"
                                Foreground="{DynamicResource CatStoolBrush}" Margin="0,0,0,4"/>
                     <TextBlock Text="{Binding LastStoolTime}" FontSize="23" FontWeight="Bold"
