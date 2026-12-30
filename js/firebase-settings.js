@@ -24,6 +24,8 @@ export async function subscribeToSettings(db, userId, onSettingsChanged) {
       if (data.defaultFormulaProduct) setSetting('defaultFormulaProduct', data.defaultFormulaProduct);
       if (data.defaultFormulaAmount) setSetting('defaultFormulaAmount', data.defaultFormulaAmount);
       if (data.defaultBreastfeedAmount) setSetting('defaultBreastfeedAmount', data.defaultBreastfeedAmount);
+      if (data.defaultSolidAmount) setSetting('defaultSolidAmount', data.defaultSolidAmount);
+      if (data.mealWindowMinutes !== undefined) setSetting('mealWindowMinutes', data.mealWindowMinutes); // 0 = 묶지 않음
       if (data.showBreastfeed !== undefined) setSetting('showBreastfeed', data.showBreastfeed);
       if (onSettingsChanged) onSettingsChanged(data);
     }
@@ -62,6 +64,8 @@ export function getDefaultSettings() {
     defaultFormulaProduct: getSetting('defaultFormulaProduct', '트루맘 클래식'),
     defaultFormulaAmount: getSetting('defaultFormulaAmount', 100),
     defaultBreastfeedAmount: getSetting('defaultBreastfeedAmount', 20),
+    defaultSolidAmount: getSetting('defaultSolidAmount', 130),
+    mealWindowMinutes: getSetting('mealWindowMinutes', 90),
     showBreastfeed: getSetting('showBreastfeed', false),
     pageSize: getSetting('pageSize', 30),
   };

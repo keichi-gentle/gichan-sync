@@ -1,11 +1,14 @@
-const CACHE_NAME = 'gichan-viewer-3.2.6';
+const CACHE_NAME = 'gichan-viewer-3.3.0';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
   './js/calc.js',
+  './js/allergy.js',
+  './js/stepper.js',
   './js/excel-parser.js',
+  './js/excel-export.js',
   './js/storage.js',
   './js/dashboard.js',
   './js/browse.js',

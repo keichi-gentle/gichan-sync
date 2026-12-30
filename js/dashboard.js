@@ -1,4 +1,5 @@
 import * as C from './calc.js';
+import { buildAllergySummary, escapeHtml } from './allergy.js';
 
 export function renderDashboard(events, container) {
   const now = new Date();
@@ -11,36 +12,36 @@ export function renderDashboard(events, container) {
 }
 
 function buildFeedCard(events, now) {
-  const lastFeed = events.filter(e => C.isFeeding(e) && C.getFullDateTime(e))
-    .sort((a, b) => C.getFullDateTime(b) - C.getFullDateTime(a))[0];
-
-  let time = '-', detail = '-', elapsed = '-';
-  if (lastFeed) {
-    const ft = C.getFullDateTime(lastFeed);
-    time = ft.toTimeString().slice(0, 5);
-    detail = `${lastFeed.detail} ${lastFeed.amount}`;
-    if (lastFeed.feedingCount > 1) detail += `, 분할 ${lastFeed.feedingCount}회`;
-    elapsed = C.formatElapsed(now - ft);
-  }
-
-  const todayTotal = C.getDailyFeedTotal(events, now);
-  const todayCount = C.getDailyFeedCount(events, now);
+  const milk = C.getLatest(events, C.isFeeding);
+  const solid = C.getLatest(events, C.isSolid);
+  const nextMeal = C.getNextMeal(C.getMeals(events).pop(), now);
   const avgInterval = C.formatInterval(C.getAvgFeedingInterval(events, 10));
+  const waiting = buildAllergySummary(events).filter(a => a.status === 'wait').map(a => escapeHtml(a.name));
+
+  const half = (title, colorClass, evt, count, today) => {
+    const time = evt ? C.getFullDateTime(evt) : null;
+    return `<div class="card-split-half">
+        <div class="food-title ${colorClass}">${title}</div>
+        ${row('최근', time ? time.toTimeString().slice(0, 5) : '-')}
+        ${row('경과', time ? C.formatElapsed(now - time) : '-')}
+        ${row('1회', evt ? evt.amount + (count > 1 ? ` (${count}회)` : '') : '-')}
+        ${row('오늘', today)}
+      </div>`;
+  };
 
   return `<div class="card">
-    <div class="card-title cat-feed">수유</div>
+    <div class="card-title"><span><span class="cat-feed">수유</span> / <span class="cat-solid">이유식</span></span></div>
     <div class="card-split">
-      <div class="card-split-half">
-        ${row('최근 수유', time)}
-        ${row('경과', elapsed)}
-      </div>
+      ${half('분유', 'cat-feed', milk, milk?.feedingCount, `${C.getDailyFeedTotal(events, now)}ml / ${C.getDailyFeedCount(events, now)}회`)}
       <div class="card-split-divider"></div>
-      <div class="card-split-half">
-        ${row('오늘 누적', `${todayTotal}ml / ${todayCount}회`)}
-        ${row('평균 수유텀', avgInterval)}
-      </div>
+      ${half('이유식', 'cat-solid', solid, solid?.solidCount, `${C.getDailySolidTotal(events, now)}g / ${C.getDailySolidCount(events, now)}회`)}
     </div>
-    <div style="padding:0 8px">${row('내용', detail)}</div>
+    <div class="food-footer">
+      ${row('다음 식사', nextMeal ? `${nextMeal.time.toTimeString().slice(0, 5)} (${nextMeal.remainText})` : '-')}
+      ${row('평균 식사텀', avgInterval)}
+      ${solid?.note ? row('이유식 메모', escapeHtml(solid.note)) : ''}
+      ${waiting.length ? row('알러지', `<span class="alg-wait">확인 중: ${waiting.join(', ')}</span>`) : ''}
+    </div>
   </div>`;
 }
 
@@ -92,7 +93,7 @@ function buildHygieneCard(events, now) {
   const hEvents = events.filter(e => e.category === '위생관리' && C.getFullDateTime(e))
     .sort((a, b) => C.getFullDateTime(b) - C.getFullDateTime(a));
 
-  const find = (keywords) => hEvents.find(e => keywords.some(k => e.detail.includes(k)));
+  const find = (group) => hEvents.find(e => C.splitHygiene(e.detail).some(i => C.getHygieneGroup(i) === group));
   const fmt = (evt) => {
     if (!evt) return { time: '-', elapsed: '' };
     const dt = C.getFullDateTime(evt);
@@ -100,22 +101,23 @@ function buildHygieneCard(events, now) {
     return { time: t, elapsed: C.formatElapsed(now - dt) };
   };
 
-  const wash = fmt(find(['세안', '샤워']));
-  const bath = fmt(find(['목욕', '샤워']));
-  const nails = fmt(find(['손발톱']));
-
-  return card('위생 관리', 'cat-hygiene', [
-    rowWithElapsed('세안', wash.time, wash.elapsed),
-    rowWithElapsed('목욕', bath.time, bath.elapsed),
-    rowWithElapsed('손발톱', nails.time, nails.elapsed),
-  ]);
+  return `<div class="card">
+    <div class="card-title cat-hygiene">위생 관리</div>
+    <div class="hygiene-grid">${['일반', '샤워', '머리감기', '손발톱'].map(group => {
+      const { time, elapsed } = fmt(find(group));
+      return `<div class="hygiene-cell">
+        <span class="hygiene-label">${group}</span>
+        <div><div class="hygiene-time">${time}</div><div class="hygiene-elapsed">${elapsed}</div></div>
+      </div>`;
+    }).join('')}</div>
+  </div>`;
 }
 
 function buildBodyCard(events) {
   const body = events.filter(e => e.category === '신체측정' && C.getFullDateTime(e))
     .sort((a, b) => C.getFullDateTime(b) - C.getFullDateTime(a));
   const find = (kw) => body.find(e => e.detail && e.detail.includes(kw));
-  // 신체측정 데이터는 detail에 "키 60.5cm, 몸무게 3.2kg, 머리둘레 35cm" 형태로 저장됨
+  // 신체측정 데이터는 detail에 "키 60.5cm, 몸무게 3.2kg" 형태로 저장됨
   const extract = (evt, pattern) => {
     if (!evt || !evt.detail) return '-';
     const m = evt.detail.match(pattern);
@@ -127,11 +129,10 @@ function buildBodyCard(events) {
     <div class="card-split">
       <div class="card-split-half">
         ${row('키', extract(find('키'), /키\s*([\d.]+cm)/))}
-        ${row('몸무게', extract(find('몸무게'), /몸무게\s*([\d.]+kg)/))}
       </div>
       <div class="card-split-divider"></div>
       <div class="card-split-half">
-        ${row('머리둘레', extract(find('머리'), /머리둘레\s*([\d.]+cm)/))}
+        ${row('몸무게', extract(find('몸무게'), /몸무게\s*([\d.]+kg)/))}
       </div>
     </div>
   </div>`;
@@ -162,10 +163,6 @@ function colorRow(label, value, colorVar) {
 
 function row(label, value) {
   return `<div class="card-row"><span class="label">${label}</span><span class="value">${value}</span></div>`;
-}
-
-function rowWithElapsed(label, value, elapsed) {
-  return `<div class="card-row"><span class="label">${label}</span><span class="value">${value}<span class="elapsed">${elapsed}</span></span></div>`;
 }
 
 function fmtDate(d) {

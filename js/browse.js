@@ -3,9 +3,11 @@ import { getSetting } from './storage.js';
 import { getCurrentUser } from './firebase-auth.js';
 import { getRolesData, canWrite } from './roles.js';
 import { renderEntry } from './event-entry.js';
+import { ALLERGY_STATUS, escapeHtml } from './allergy.js';
 
-const CATEGORIES = ['수유', '배변', '위생관리', '신체측정', '건강관리', '기타'];
+const CATEGORIES = ['수유', '이유식', '배변', '위생관리', '신체측정', '건강관리', '기타'];
 let allEvents = [];
+let mealOf = new Map(); // 기록 → 소속 끼니
 let activeCategories = new Set(CATEGORIES);
 let startDate = '', endDate = '', keyword = '';
 let currentPage = 1, sortOrder = 'desc';
@@ -13,6 +15,7 @@ let tabSwitchCallback = null;
 
 export function renderBrowse(events, container, onTabSwitch) {
   allEvents = events;
+  mealOf = new Map(C.getMeals(events).flatMap(meal => meal.events.map(e => [e, meal])));
   // 실시간 업데이트 시 호출부에서 콜백을 전달하지 않아 기존 콜백이 null로 덮어쓰이는 버그 방지
   if (onTabSwitch) tabSwitchCallback = onTabSwitch;
 
@@ -78,7 +81,7 @@ function applyFilter() {
     if (!activeCategories.has(e.category)) return false;
     if (sd && e.date < sd) return false;
     if (ed && e.date > ed) return false;
-    if (kw && !`${e.detail} ${e.note} ${e.amount}`.toLowerCase().includes(kw)) return false;
+    if (kw && !`${e.detail} ${displayDetail(e)} ${e.note} ${e.amount} ${(e.allergens || []).map(a => a.name).join(' ')}`.toLowerCase().includes(kw)) return false;
     return true;
   });
 
@@ -104,7 +107,7 @@ function renderList(filtered) {
   if (!page.length) {
     listEl.innerHTML = '<div class="empty-state">조건에 맞는 기록이 없습니다.</div>';
   } else {
-    listEl.innerHTML = page.map((evt, i) => buildEventCard(evt, start + i, writable)).join('');
+    listEl.innerHTML = page.map((evt, i) => buildEventCard(evt, start + i, writable, page[i - 1], page[i + 1])).join('');
     // 수정/삭제 버튼 이벤트 바인딩
     listEl.querySelectorAll('.ec-edit-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -145,7 +148,11 @@ function renderList(filtered) {
   pagingEl.querySelector('#pg-next')?.addEventListener('click', () => { if (currentPage < totalPages) { currentPage++; renderList(filtered); } });
 }
 
-function buildEventCard(evt, idx, writable) {
+function displayDetail(evt) {
+  return evt.category === '위생관리' ? C.formatHygiene(evt.detail) : evt.detail;
+}
+
+function buildEventCard(evt, idx, writable, prev, next) {
   const dt = C.getFullDateTime(evt);
   const dateStr = dt ? `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}` : '';
   const timeStr = evt.time || '';
@@ -157,14 +164,25 @@ function buildEventCard(evt, idx, writable) {
       <button class="ec-del-btn" data-idx="${idx}" title="삭제">✕</button>
     </div>` : '';
 
-  return `<div class="event-card">
+  // 이어서 먹은 분유와 이유식은 카드를 붙여 한 끼로 보이게 한다
+  const meal = mealOf.get(evt);
+  const joinClass = (meal && prev && mealOf.get(prev) === meal ? ' joined' : '')
+    + (meal && next && mealOf.get(next) === meal ? ' has-next' : '');
+  const interval = evt.feedingInterval ? `식사텀 ${evt.feedingInterval}`
+    : meal && meal.events[0] !== evt ? `${meal.events[0].time} 식사에 이어서` : '';
+  const info = [evt.amount, evt.solidCount > 1 ? `${evt.solidCount}회` : '', interval, evt.note].filter(Boolean).join(' · ');
+  const allergens = (evt.allergens || []).map(a =>
+    `<span class="alg-tag alg-${a.status}">${ALLERGY_STATUS[a.status].icon} ${escapeHtml(a.name)} ${ALLERGY_STATUS[a.status].text}</span>`).join('');
+
+  return `<div class="event-card${joinClass}">
     <div class="ec-header">
       <span class="ec-time">${dateStr} ${timeStr}</span>
       <span class="ec-category ${catClass}">${catLabel(evt.category)}</span>
       ${actions}
     </div>
-    <div class="ec-detail ${detailClass}">${evt.detail}</div>
-    <div class="ec-amount">${evt.amount}${evt.feedingInterval ? ` · 수유텀 ${evt.feedingInterval}` : ''}${evt.note ? ` · ${evt.note}` : ''}</div>
+    <div class="ec-detail ${detailClass}">${displayDetail(evt)}</div>
+    <div class="ec-amount">${info}</div>
+    ${allergens}
   </div>`;
 }
 
@@ -186,7 +204,7 @@ async function deleteEventFromFirestore(evt) {
 }
 
 function catLabel(cat) {
-  const map = { '수유': '수유', '배변': '배변', '위생관리': '위생', '신체측정': '신체', '건강관리': '건강', '기타': '기타' };
+  const map = { '수유': '수유', '이유식': '이유식', '배변': '배변', '위생관리': '위생', '신체측정': '신체', '건강관리': '건강', '기타': '기타' };
   return map[cat] || cat;
 }
 

@@ -2,13 +2,18 @@
 import { getCurrentUser } from './firebase-auth.js';
 import { getSetting } from './storage.js';
 import { getRolesData } from './roles.js';
-import { getFullDateTime } from './calc.js';
+import { getFullDateTime, isSolid, splitHygiene, getHygieneGroup } from './calc.js';
+import { ALLERGY_STATUS, buildAllergySummary, cleanAllergenName, escapeHtml } from './allergy.js';
+import { bindHoldButton } from './stepper.js';
 
-const CATEGORIES = ['수유', '배변', '위생관리', '신체측정', '건강관리', '기타'];
-const HYGIENE_TYPES = ['샤워', '머리감기', '세안', '손발톱정리', '코청소', '눈꼽청소', '입안청소', '배꼽청소', '기타'];
+const CATEGORIES = ['수유', '이유식', '배변', '위생관리', '신체측정', '건강관리', '기타'];
+const HYGIENE_TYPES = ['일반', '샤워', '머리감기', '손발톱정리'];
+const MAX_ALLERGEN_SUGGESTIONS = 12;
 
 let selectedCategory = '수유';
 let editingEvent = null; // for edit mode
+let allergenRows = [];   // 이유식 입력 중인 알러지 항목 [{ name, status }]
+let knownAllergens = []; // 전에 쓴 음식 (많이 쓴 순)
 
 //2026-08-31 KJY [DUP-GUARD]: 더블클릭/연타로 같은 기록이 여러 번 저장되는 문제 방지
 const DUP_WINDOW_MS = 2 * 60 * 1000; // 동일 카테고리 근접 중복 판정 구간 (2분)
@@ -17,8 +22,10 @@ const SAVE_ACK_TIMEOUT_MS = 5000;
 let isSaving = false;      // 저장 진행 중 재진입 차단
 let lastSavedMark = null;  // 직전 저장분 { category, timeMs } — 실시간 리스너 반영 지연 대비
 
-export function renderEntry(container, editEvent = null) {
+export function renderEntry(container, editEvent = null, events = []) {
   editingEvent = editEvent;
+  allergenRows = (editEvent?.allergens || []).map(a => ({ ...a }));
+  knownAllergens = buildAllergySummary(events).sort((a, b) => b.count - a.count);
   const user = getCurrentUser();
   if (!user) {
     container.innerHTML = '<div class="empty-state">Google 로그인 후 사용 가능합니다.</div>';
@@ -122,24 +129,41 @@ function renderCategoryFields() {
             <input type="hidden" id="e-feedcount" value="${feedCountVal}">
           </div>
         </div>`;
-      // 스테퍼 버튼 이벤트
-      el.querySelectorAll('.step-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const targetId = btn.dataset.target;
-          const step = parseInt(btn.dataset.step);
-          const input = document.getElementById(targetId);
-          const limits = { 'e-formula-amt': [0, 300], 'e-breast-amt': [0, 100], 'e-feedcount': [1, 5] };
-          const [min, max] = limits[targetId] || [0, 999];
-          const newVal = Math.max(min, Math.min(max, parseInt(input.value) + step));
-          input.value = newVal;
-          const displayId = targetId === 'e-feedcount' ? 'e-feedcount-display' : targetId.replace('-amt', '-display');
-          const displayEl = document.getElementById(displayId);
-          if (displayEl) displayEl.textContent = targetId === 'e-feedcount' ? `${newVal}회` : newVal;
-        });
-      });
+      bindSteppers(el);
       if (editingEvent?.formulaProduct) {
         document.getElementById('e-formula-product').value = editingEvent.formulaProduct;
       }
+      break;
+    }
+
+    case '이유식': {
+      const solidVal = editingEvent?.solidAmount || getSetting('defaultSolidAmount', 130);
+      const solidCountVal = editingEvent?.solidCount || 1;
+      el.innerHTML = `
+        <div class="entry-section solid-section">
+          <div class="entry-row"><label>이유식</label>
+            <div class="toggle-row">
+              <div class="stepper">
+                <button type="button" class="step-btn" data-target="e-solid-amt" data-step="-5">−</button>
+                <span id="e-solid-display">${solidVal}</span>
+                <button type="button" class="step-btn" data-target="e-solid-amt" data-step="5">+</button>
+              </div>
+              <input type="hidden" id="e-solid-amt" value="${solidVal}"> g
+            </div>
+          </div>
+          <div class="entry-row"><label>횟수</label>
+            <div class="stepper">
+              <button type="button" class="step-btn" data-target="e-solidcount" data-step="-1">−</button>
+              <span id="e-solidcount-display">${solidCountVal}회</span>
+              <button type="button" class="step-btn" data-target="e-solidcount" data-step="1">+</button>
+            </div>
+            <input type="hidden" id="e-solidcount" value="${solidCountVal}">
+          </div>
+          <div id="e-allergens"></div>
+        </div>`;
+      bindSteppers(el);
+      renderAllergenEditor();
+      bindAllergenEditor();
       break;
     }
 
@@ -170,7 +194,7 @@ function renderCategoryFields() {
       el.innerHTML = `
         <div class="entry-section">
           <div class="toggle-row" style="flex-wrap:wrap;gap:6px;">
-            ${HYGIENE_TYPES.map(h => `<button class="cat-chip" data-hygiene="${h}">${h.replace('정리','').replace('청소','')}</button>`).join('')}
+            ${HYGIENE_TYPES.map(h => `<button class="cat-chip" data-hygiene="${h}">${h.replace('정리','')}</button>`).join('')}
           </div>
         </div>`;
       document.querySelectorAll('#e-fields [data-hygiene]').forEach(btn => {
@@ -178,11 +202,9 @@ function renderCategoryFields() {
       });
       // 수정 모드: detail에서 위생 항목 복원
       if (editingEvent && editingEvent.detail) {
-        HYGIENE_TYPES.forEach(h => {
-          if (editingEvent.detail.includes(h)) {
-            const btn = document.querySelector(`#e-fields [data-hygiene="${h}"]`);
-            if (btn) btn.classList.add('active');
-          }
+        const groups = splitHygiene(editingEvent.detail).map(getHygieneGroup);
+        document.querySelectorAll('#e-fields [data-hygiene]').forEach(btn => {
+          if (groups.includes(getHygieneGroup(btn.dataset.hygiene))) btn.classList.add('active');
         });
       }
       break;
@@ -192,16 +214,13 @@ function renderCategoryFields() {
         <div class="entry-section">
           <div class="entry-row"><label>키 (cm)</label><input type="number" id="e-height" step="0.1" placeholder="0.0" style="width:80px"></div>
           <div class="entry-row"><label>몸무게 (kg)</label><input type="number" id="e-weight" step="0.01" placeholder="0.00" style="width:80px"></div>
-          <div class="entry-row"><label>머리둘레 (cm)</label><input type="number" id="e-head" step="0.1" placeholder="0.0" style="width:80px"></div>
         </div>`;
       // 수정 모드: detail에서 수치 파싱 복원
       if (editingEvent && editingEvent.detail) {
         const hm = editingEvent.detail.match(/키\s*([\d.]+)/);
         const wm = editingEvent.detail.match(/몸무게\s*([\d.]+)/);
-        const cm = editingEvent.detail.match(/머리둘레\s*([\d.]+)/);
         if (hm) document.getElementById('e-height').value = hm[1];
         if (wm) document.getElementById('e-weight').value = wm[1];
-        if (cm) document.getElementById('e-head').value = cm[1];
       }
       break;
 
@@ -221,6 +240,71 @@ function renderCategoryFields() {
         </div>`;
       break;
   }
+}
+
+// ± 버튼 (누르고 있으면 계속 변경)
+const STEP_LIMITS = {
+  'e-formula-amt': [0, 300], 'e-breast-amt': [0, 100], 'e-feedcount': [1, 5],
+  'e-solid-amt': [5, 500], 'e-solidcount': [1, 5],
+};
+
+function bindSteppers(el) {
+  el.querySelectorAll('.step-btn').forEach(btn => bindHoldButton(btn, () => {
+    const targetId = btn.dataset.target;
+    const step = parseInt(btn.dataset.step);
+    const input = document.getElementById(targetId);
+    const [min, max] = STEP_LIMITS[targetId];
+    // 단위의 배수로 맞춘다 (예: 과거 기록 8g에서 + → 10g)
+    const units = parseInt(input.value) / Math.abs(step);
+    const next = (step > 0 ? Math.floor(units) + 1 : Math.ceil(units) - 1) * Math.abs(step);
+    const newVal = Math.max(min, Math.min(max, next));
+    input.value = newVal;
+    const isCount = targetId.endsWith('count');
+    const displayEl = document.getElementById(isCount ? `${targetId}-display` : targetId.replace('-amt', '-display'));
+    if (displayEl) displayEl.textContent = isCount ? `${newVal}회` : newVal;
+  }));
+}
+
+// ── 알러지 항목 입력 ──
+function renderAllergenEditor() {
+  const el = document.getElementById('e-allergens');
+  if (!el) return;
+  const used = allergenRows.map(r => cleanAllergenName(r.name));
+  const suggestions = knownAllergens.filter(a => !used.includes(a.name));
+
+  el.innerHTML = `
+    <div class="alg-head"><span>알러지 항목</span><span class="alg-hint">없으면 비워 두세요</span></div>
+    ${allergenRows.map((r, i) => `<div class="alg-row">
+      <input type="text" value="${escapeHtml(r.name)}" data-idx="${i}" placeholder="음식명 직접 입력" list="e-alg-names" autocomplete="off">
+      <div class="seg3">${Object.entries(ALLERGY_STATUS).map(([key, s]) =>
+        `<button type="button" data-idx="${i}" data-status="${key}" class="${r.status === key ? 'on' : ''}">${s.text}</button>`).join('')}</div>
+      <button type="button" class="alg-del" data-idx="${i}" aria-label="항목 삭제">✕</button>
+    </div>`).join('')}
+    <button type="button" class="alg-add">+ 항목 추가</button>
+    ${suggestions.length ? `<div class="alg-suggest">전에 쓴 이름 ${suggestions.slice(0, MAX_ALLERGEN_SUGGESTIONS).map(a =>
+      `<button type="button" data-name="${escapeHtml(a.name)}">${escapeHtml(a.name)}</button>`).join('')}</div>` : ''}
+    <datalist id="e-alg-names">${suggestions.map(a => `<option value="${escapeHtml(a.name)}">`).join('')}</datalist>`;
+}
+
+function bindAllergenEditor() {
+  const el = document.getElementById('e-allergens');
+  el.addEventListener('input', e => {
+    if (e.target.matches('.alg-row input')) allergenRows[e.target.dataset.idx].name = e.target.value;
+  });
+  el.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const isNew = btn.matches('.alg-add');
+    if (isNew) allergenRows.push({ name: '', status: 'wait' });
+    else if (btn.matches('.alg-del')) allergenRows.splice(btn.dataset.idx, 1);
+    else if (btn.dataset.status) allergenRows[btn.dataset.idx].status = btn.dataset.status;
+    else if (btn.dataset.name) {
+      const known = knownAllergens.find(a => a.name === btn.dataset.name);
+      allergenRows.push({ name: known.name, status: known.status });
+    }
+    renderAllergenEditor();
+    if (isNew) [...el.querySelectorAll('.alg-row input')].pop().focus();
+  });
 }
 
 function bindEntryEvents(container) {
@@ -295,6 +379,7 @@ async function saveEvent(container) {
     // 카테고리별 필드 정의
     const feedFields = ['formulaProduct','formulaAmount','breastfeedAmount','feedingCount','dailyFeedTotal'];
     const bowelFields = ['hasUrine','hasStool','immediateNotice'];
+    const solidFields = ['solidAmount','solidCount','allergens'];
 
     // 수유 필드: 카테고리=수유면 값 반영, 아니면 Firestore에서 삭제
     if (evt.category === '수유') {
@@ -308,6 +393,14 @@ async function saveEvent(container) {
       bowelFields.forEach(f => { data[f] = evt[f] ?? null; });
     } else {
       bowelFields.forEach(f => { data[f] = deleteField(); });
+    }
+
+    // 이유식 필드: 다른 카테고리로 바꾼 경우에만 삭제.
+    // 수유 등 다른 기록에 붙어 있는 알러지는 화면에 보이지 않으므로 수정해도 건드리지 않는다
+    if (evt.category === '이유식') {
+      solidFields.forEach(f => { data[f] = evt[f] ?? null; });
+    } else if (editingEvent && isSolid(editingEvent)) {
+      solidFields.forEach(f => { data[f] = deleteField(); });
     }
 
     //2026-09-01 KJY [OFFLINE-ACK]: setDoc 은 서버 확인 시점에 resolve 되므로 오프라인이면
@@ -342,6 +435,9 @@ async function saveEvent(container) {
       const now = new Date();
       document.getElementById('e-hour').value = now.getHours();
       document.getElementById('e-min').value = now.getMinutes();
+      // 알러지 항목은 비운다 (다음 이유식 기록에 그대로 다시 저장되는 것을 방지)
+      allergenRows = [];
+      renderAllergenEditor();
     }
   } catch (err) {
     //2026-09-01 KJY [OFFLINE-ACK]: 오프라인 기록 보존은 SDK 큐가 담당하므로 자체 IndexedDB 폴백은 제거.
@@ -412,6 +508,17 @@ function buildEvent() {
       base.dailyFeedTotal = totalAmt > 0 ? totalAmt : null;
       break;
     }
+    case '이유식': {
+      const names = new Set();
+      base.solidAmount = parseInt(document.getElementById('e-solid-amt').value);
+      base.solidCount = parseInt(document.getElementById('e-solidcount').value);
+      base.allergens = allergenRows
+        .map(r => ({ name: cleanAllergenName(r.name), status: r.status }))
+        .filter(a => a.name && !names.has(a.name) && names.add(a.name));
+      base.detail = '이유식';
+      base.amount = `${base.solidAmount}g`;
+      break;
+    }
     case '배변': {
       const hasUrine = document.getElementById('e-urine')?.dataset.on === 'true';
       const hasStool = document.getElementById('e-stool')?.dataset.on === 'true';
@@ -427,7 +534,12 @@ function buildEvent() {
       break;
     }
     case '위생관리': {
-      const selected = [...document.querySelectorAll('#e-fields [data-hygiene].active')].map(b => b.dataset.hygiene);
+      // 과거 기록을 수정할 때는 같은 묶음의 원문(세안, 코청소 등)을 그대로 쓴다
+      const original = editingEvent?.category === '위생관리' ? splitHygiene(editingEvent.detail) : [];
+      const selected = [...document.querySelectorAll('#e-fields [data-hygiene].active')].flatMap(b => {
+        const kept = original.filter(i => getHygieneGroup(i) === getHygieneGroup(b.dataset.hygiene));
+        return kept.length ? kept : [b.dataset.hygiene];
+      });
       base.detail = selected.join(', ') || '위생관리';
       break;
     }
@@ -435,10 +547,8 @@ function buildEvent() {
       const parts = [];
       const h = document.getElementById('e-height')?.value;
       const w = document.getElementById('e-weight')?.value;
-      const hc = document.getElementById('e-head')?.value;
       if (h) parts.push(`키 ${h}cm`);
       if (w) parts.push(`몸무게 ${w}kg`);
-      if (hc) parts.push(`머리둘레 ${hc}cm`);
       base.detail = parts.join(', ') || '신체측정';
       break;
     }
@@ -466,9 +576,24 @@ export async function deleteEvent(eventId) {
   return true;
 }
 
+// ── 알러지 상태 변경 (리포트 목록에서 바로 통과/불가로 바꿀 때) ──
+export async function saveAllergens(eventId, allergens) {
+  const user = getCurrentUser();
+  if (!user || !eventId) throw new Error('로그인이 필요합니다.');
+  const { doc, updateDoc, setDoc, Timestamp } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const db = window.__firebase.db;
+  const dataUid = getRolesData()?.dataUid || user.uid;
+  const write = (async () => {
+    await updateDoc(doc(db, 'users', dataUid, 'events', eventId), { allergens, source: 'pwa', updatedAt: Timestamp.now() });
+    await setDoc(doc(db, 'users', dataUid, 'meta', 'lastUpdated'), { updatedAt: Timestamp.now(), source: 'pwa' }, { merge: true });
+  })();
+  // 오프라인이면 서버 확인이 오지 않으므로 기다리는 시간을 제한한다 (기록은 SDK 큐에 남아 연결되면 전송)
+  await Promise.race([write, new Promise(r => setTimeout(r, SAVE_ACK_TIMEOUT_MS))]);
+}
+
 // ── Helpers ──
 function range(n) { return Array.from({length: n}, (_, i) => i); }
-function catShort(c) { return { '수유':'수유','배변':'배변','위생관리':'위생','신체측정':'신체','건강관리':'건강','기타':'기타' }[c] || c; }
+function catShort(c) { return { '수유':'수유','이유식':'이유식','배변':'배변','위생관리':'위생','신체측정':'신체','건강관리':'건강','기타':'기타' }[c] || c; }
 function toISODate(d) {
   // 로컬 시각 기준 YYYY-MM-DD (toISOString은 UTC라 KST에서는 아침에 어제 날짜가 됨)
   if (!(d instanceof Date)) return String(d).slice(0,10);

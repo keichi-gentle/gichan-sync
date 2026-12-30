@@ -1,8 +1,10 @@
 import { parseExcelFile } from './excel-parser.js';
+import { exportExcelFile } from './excel-export.js';
 import { saveEvents, loadEvents, getSetting, setSetting } from './storage.js';
 import { signIn, signOut, getCurrentUser } from './firebase-auth.js';
 import { saveSettingsToFirestore, getDefaultSettings } from './firebase-settings.js';
 import { canManageUsers, getRolesData, saveRoles } from './roles.js';
+import { bindHoldButton } from './stepper.js';
 
 let onImportCallback = null;
 
@@ -22,6 +24,8 @@ export function renderSettings(container, onImport, firebaseReady = false) {
   const avgFeedCount = user ? getSetting('averageFeedingCount', 10) : 10;
   const defFormula = user ? getSetting('defaultFormulaAmount', 100) : 100;
   const defBreast = user ? getSetting('defaultBreastfeedAmount', 20) : 20;
+  const defSolid = user ? getSetting('defaultSolidAmount', 130) : 130;
+  const mealWindow = user ? getSetting('mealWindowMinutes', 90) : 90;
   const showBreast = user ? getSetting('showBreastfeed', false) : false;
   const formulaProducts = user ? getSetting('formulaProducts', ['트루맘 클래식']) : [];
   const defProduct = user ? getSetting('defaultFormulaProduct', '트루맘 클래식') : '';
@@ -50,7 +54,10 @@ export function renderSettings(container, onImport, firebaseReady = false) {
 
     <div class="setting-group">
       <h3>데이터 관리</h3>
-      <button class="import-btn" id="import-btn" ${user ? '' : 'disabled'} style="background:var(--cat-etc);${user ? '' : 'opacity:0.5;cursor:not-allowed;'}">📂 Excel 파일 가져오기 (수동)</button>
+      <div class="excel-buttons">
+        <button class="import-btn" id="import-btn" ${user ? '' : 'disabled'}>📂 Excel 가져오기</button>
+        <button class="import-btn" id="export-btn" ${user ? '' : 'disabled'}>💾 Excel 내보내기</button>
+      </div>
       <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none">
       <div class="import-info" id="import-info">${importInfo}</div>
       <div id="import-status" style="text-align:center;margin-top:8px;color:var(--cat-feed);font-weight:600;"></div>
@@ -75,9 +82,9 @@ export function renderSettings(container, onImport, firebaseReady = false) {
     </div>
 
     <div class="setting-group">
-      <h3>수유 설정</h3>
+      <h3>수유 / 이유식 설정</h3>
       <div class="setting-row">
-        <label>고정 수유텀</label>
+        <label>고정 식사텀</label>
         <div style="display:flex;align-items:center;gap:2px;">
           <div class="stepper">
             <button class="step-btn" data-target="set-interval-h" data-step="-1" ${user ? '' : 'disabled'}>−</button>
@@ -96,6 +103,16 @@ export function renderSettings(container, onImport, firebaseReady = false) {
         </div>
       </div>
       <div class="setting-row">
+        <label>한 끼로 묶는 시간</label>
+        <div class="stepper">
+          <button class="step-btn" data-target="set-mealwindow" data-step="-5" ${user ? '' : 'disabled'}>−</button>
+          <span id="set-mealwindow-display">${mealWindow}분</span>
+          <input type="hidden" id="set-mealwindow" value="${mealWindow}">
+          <button class="step-btn" data-target="set-mealwindow" data-step="5" ${user ? '' : 'disabled'}>+</button>
+        </div>
+      </div>
+      <div class="setting-hint">이 시간 안에 이어서 먹은 분유와 이유식을 한 끼로 계산합니다. 0분이면 묶지 않습니다.</div>
+      <div class="setting-row">
         <label>평균 계산 횟수</label>
         <div class="stepper">
           <button class="step-btn" data-target="set-avgcount" data-step="-1" ${user ? '' : 'disabled'}>−</button>
@@ -111,6 +128,15 @@ export function renderSettings(container, onImport, firebaseReady = false) {
           <span id="set-defformula-display">${defFormula}ml</span>
           <input type="hidden" id="set-defformula" value="${defFormula}">
           <button class="step-btn" data-target="set-defformula" data-step="5" ${user ? '' : 'disabled'}>+</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>기본 이유식량</label>
+        <div class="stepper">
+          <button class="step-btn" data-target="set-defsolid" data-step="-5" ${user ? '' : 'disabled'}>−</button>
+          <span id="set-defsolid-display">${defSolid}g</span>
+          <input type="hidden" id="set-defsolid" value="${defSolid}">
+          <button class="step-btn" data-target="set-defsolid" data-step="5" ${user ? '' : 'disabled'}>+</button>
         </div>
       </div>
       <div class="setting-row">
@@ -138,7 +164,7 @@ export function renderSettings(container, onImport, firebaseReady = false) {
 
     <div class="setting-group">
       <h3>앱 정보</h3>
-      <div class="setting-row"><label>버전</label><span>3.2.6</span></div>
+      <div class="setting-row"><label>버전</label><span>3.3.0</span></div>
       <div class="setting-row"><label>데이터 소스</label><span>${user ? 'Firebase 실시간' : '-'}</span></div>
       <div class="setting-row"><label>역할</label><span>${user ? (({admin:'관리자',editor:'사용자',observer:'뷰어'})[getSetting('userRole')] || '-') : '-'}</span></div>
     </div>`;
@@ -190,6 +216,20 @@ function bindEvents(container) {
     fileInput.value = '';
   });
 
+  container.querySelector('#export-btn')?.addEventListener('click', async () => {
+    try {
+      const { getCurrentEvents } = await import('./app.js');
+      const events = getCurrentEvents();
+      if (!events.length) throw new Error('내보낼 기록이 없습니다.');
+      const fileName = exportExcelFile(events, getSetting('babyName', ''));
+      statusEl.textContent = `✓ ${events.length}건 내보내기 완료 (${fileName})`;
+      statusEl.style.color = 'var(--cat-feed)';
+    } catch (err) {
+      statusEl.textContent = `✗ 내보내기 실패: ${err.message}`;
+      statusEl.style.color = 'var(--cat-health)';
+    }
+  });
+
   // Firebase auth buttons
   container.querySelector('#signin-btn')?.addEventListener('click', async () => {
     try {
@@ -221,9 +261,10 @@ function bindEvents(container) {
     syncSetting('babyBirthDate', v);
   });
 
-  // Stepper buttons
-  container.querySelectorAll('.step-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+  // Stepper buttons (누르고 있으면 계속 변경, 서버 저장은 손을 뗄 때 한 번)
+  container.querySelectorAll('.step-btn[data-target]').forEach(btn => {
+    let changed = null; // { key, value }
+    bindHoldButton(btn, () => {
       const targetId = btn.dataset.target;
       const step = parseFloat(btn.dataset.step);
       const input = container.querySelector(`#${targetId}`);
@@ -233,7 +274,7 @@ function bindEvents(container) {
       input.value = val;
 
       const displayEl = container.querySelector(`#${targetId}-display`);
-      // 고정수유텀: 시간+분 조합 저장
+      // 고정 식사텀: 시간+분 조합 저장
       if (targetId === 'set-interval-h' || targetId === 'set-interval-m') {
         const hInput = container.querySelector('#set-interval-h');
         const mInput = container.querySelector('#set-interval-m');
@@ -250,21 +291,27 @@ function bindEvents(container) {
         if (mDisplay) mDisplay.textContent = m;
         const totalSec = Math.round(h * 3600 + m * 60);
         setSetting('fixedFeedingInterval', totalSec);
-        syncSetting('fixedFeedingInterval', totalSec);
+        changed = { key: 'fixedFeedingInterval', value: totalSec };
         return;
       }
 
       const settingMap = {
-        'set-avgcount': { key: 'averageFeedingCount', transform: v => Math.round(v), display: v => `${Math.round(v)}회` },
-        'set-defformula': { key: 'defaultFormulaAmount', transform: v => Math.round(v), display: v => `${Math.round(v)}ml` },
-        'set-defbreast': { key: 'defaultBreastfeedAmount', transform: v => Math.round(v), display: v => `${Math.round(v)}ml` },
+        'set-mealwindow': { key: 'mealWindowMinutes', max: 180, transform: v => Math.round(v), display: v => `${Math.round(v)}분` },
+        'set-defsolid': { key: 'defaultSolidAmount', min: 5, max: 500, transform: v => Math.round(v), display: v => `${Math.round(v)}g` },
+        'set-avgcount': { key: 'averageFeedingCount', min: 1, max: 30, transform: v => Math.round(v), display: v => `${Math.round(v)}회` },
+        'set-defformula': { key: 'defaultFormulaAmount', max: 300, transform: v => Math.round(v), display: v => `${Math.round(v)}ml` },
+        'set-defbreast': { key: 'defaultBreastfeedAmount', max: 100, transform: v => Math.round(v), display: v => `${Math.round(v)}ml` },
       };
       const cfg = settingMap[targetId];
       if (cfg) {
+        val = Math.max(cfg.min || 0, Math.min(cfg.max, val));
+        input.value = val;
         if (displayEl) displayEl.textContent = cfg.display(val);
         setSetting(cfg.key, cfg.transform(val));
-        syncSetting(cfg.key, cfg.transform(val));
+        changed = { key: cfg.key, value: cfg.transform(val) };
       }
+    }, () => {
+      if (changed) syncSetting(changed.key, changed.value);
     });
   });
 
@@ -388,7 +435,7 @@ async function syncSetting(key, value) {
 }
 
 let toastTimer = null;
-function showSaveToast(msg, isError = false) {
+export function showSaveToast(msg, isError = false) {
   let el = document.getElementById('save-toast');
   if (!el) {
     el = document.createElement('div');

@@ -1,5 +1,6 @@
 // Firestore real-time sync — subscribe to user's events collection
 import { setSyncStatus } from './scoreboard.js';
+import { normalizeAllergens } from './allergy.js';
 
 let unsubscribe = null;
 
@@ -62,11 +63,14 @@ function mapFirestoreToEvent(d) {
     hasUrine: d.hasUrine ?? null,
     hasStool: d.hasStool ?? null,
     immediateNotice: d.immediateNotice ?? null,
+    solidAmount: d.solidAmount ?? null,
+    solidCount: d.solidCount ?? null,
+    allergens: normalizeAllergens(d.allergens),
   };
 }
 
 const CATEGORY_MAP = {
-  '수유': '수유', '배변': '배변',
+  '수유': '수유', '이유식': '이유식', '배변': '배변',
   '위생관리': '위생관리', '위생': '위생관리',
   '신체측정': '신체측정', '신체': '신체측정',
   '건강관리': '건강관리', '통증': '건강관리',

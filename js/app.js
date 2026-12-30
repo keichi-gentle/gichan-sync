@@ -154,7 +154,7 @@ function onFirestoreUpdate(events) {
     switch (currentTab) {
       case 'dashboard': renderDashboard(currentEvents, container); break;
       case 'browse': renderBrowse(currentEvents, container); break;
-      case 'report': renderReport(currentEvents, container); break;
+      case 'report': renderReport(currentEvents, container, true); break;
     }
   }
 }
@@ -198,10 +198,12 @@ export function switchTab(tab, payload = null) {
   });
 
   const container = document.getElementById(`page-${tab}`);
+  // 설정에서 '한 끼로 묶는 시간'을 바꿨을 수 있으므로 식사텀을 다시 계산
+  calculateFeedingIntervals(currentEvents);
 
   switch (tab) {
     case 'dashboard': renderDashboard(currentEvents, container); break;
-    case 'entry': renderEntry(container, payload); break;
+    case 'entry': renderEntry(container, payload, currentEvents); break;
     case 'browse': renderBrowse(currentEvents, container, switchTab); break;
     case 'report': renderReport(currentEvents, container); break;
     case 'settings': renderSettings(container, onImport, firebaseReady); break;
